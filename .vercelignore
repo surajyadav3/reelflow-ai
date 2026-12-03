@@ -1,0 +1,10 @@
+# Never upload secrets or local state to Vercel. Set env vars in the Vercel dashboard / CLI instead.
+.env*
+!.env.example
+.vercel
+.next
+node_modules
+supabase/.temp
+supabase/.branches
+*.tsbuildinfo
+coverage
