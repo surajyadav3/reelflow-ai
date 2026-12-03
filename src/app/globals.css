@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/*
+ * ReelFlow AI design tokens.
+ * UI chrome uses Tailwind's default palette (slate/indigo).
+ * Chart series + status colors are validated for colour-vision deficiency
+ * (see README → "Design tokens"). Do not reuse status colors as series colors.
+ */
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@theme {
+  /* Chart series — colour follows the platform, never its rank */
+  --color-series-facebook: #257de0;
+  --color-series-instagram: #ee7fac;
+
+  /* Chart chrome */
+  --color-chart-grid: #e7e7e7;
+  --color-chart-axis: #c2c2c2;
+
+  /* Status palette (always paired with an icon + label) */
+  --color-status-good: #0aac23;
+  --color-status-warning: #fbb315;
+  --color-status-serious: #f18a59;
+  --color-status-critical: #dc3c3d;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Thin, unobtrusive scrollbars inside the dark sidebar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
