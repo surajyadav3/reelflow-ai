@@ -18,6 +18,8 @@ export type ReelRow = {
   mimeType: string;
   mediaKind: "video" | "image";
   publications: ReelPublication[];
+  /** Selected AI caption, if any. */
+  caption: { hook: string | null; summary: string | null } | null;
   sizeBytes: number | null;
   durationMs: number | null;
   width: number | null;

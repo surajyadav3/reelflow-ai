@@ -6,6 +6,9 @@ import { logActivity } from "@/services/activity";
 import { DriveReconnectRequired, markDriveError } from "@/services/drive/connection";
 import { refreshReelMetadata, runChangesSync, runFullScan } from "@/services/drive/sync";
 import { DeferJob, PermanentJobError } from "@/services/jobs/errors";
+import { GeminiError } from "@/lib/ai/gemini";
+import { CaptionUnavailable, fallBackToTemplate, generateCaptionsForReel } from "@/services/content/generate";
+import { refreshAudienceHours } from "@/services/meta/insights";
 import { planNewReels } from "@/services/publishing/queue";
 import { runPublication } from "@/services/publishing/publish";
 import type { Database, Tables } from "@/types/database";
@@ -17,6 +20,8 @@ export type JobContext = {
   supabase: SupabaseClient<Database>;
   /** Aborted when the job exceeds its timeout — pass to fetch() calls. */
   signal: AbortSignal;
+  /** Epoch ms when this attempt is cut off. */
+  deadline: number;
 };
 
 type JobDefinition<S extends z.ZodType> = {
@@ -113,6 +118,34 @@ export const JOBS = {
     timeoutMs: 50_000,
     handler: async ({ publicationId }, ctx) => {
       await runPublication(publicationId, ctx);
+    },
+  }),
+
+  /** Gemini watches the video/photo and writes the captions; template on final failure. */
+  "content.generate": defineJob({
+    schema: z.object({ reelId: z.uuid() }),
+    timeoutMs: 50_000,
+    handler: async ({ reelId }, ctx) => {
+      // Uploading a video to Gemini needs most of a tick; start at the top of the next one.
+      if (ctx.deadline - Date.now() < 40_000) throw new DeferJob(1, "Waiting for a full tick");
+      try {
+        await generateCaptionsForReel(ctx.supabase, reelId, { signal: ctx.signal, deadline: ctx.deadline });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const worthRetrying =
+          !(err instanceof CaptionUnavailable) && !(err instanceof GeminiError && !err.retryable);
+        if (worthRetrying && ctx.job.attempts < ctx.job.max_attempts) throw err;
+        await fallBackToTemplate(ctx.supabase, reelId, message);
+      }
+    },
+  }),
+
+  /** Daily: when Instagram followers are online, for best-time posting. */
+  "insights.refresh": defineJob({
+    schema: z.object({}),
+    timeoutMs: 30_000,
+    handler: async (_payload, ctx) => {
+      await refreshAudienceHours(ctx.supabase, ctx.signal);
     },
   }),
 

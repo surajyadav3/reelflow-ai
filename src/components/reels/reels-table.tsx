@@ -170,6 +170,11 @@ export function ReelsTable({
                               {reel.mimeType.split("/")[1]!.replace("quicktime", "mov").toUpperCase()} ·{" "}
                               {formatBytes(reel.sizeBytes)}
                             </p>
+                            {reel.caption?.hook ? (
+                              <p className="mt-1 line-clamp-2 text-xs text-slate-600 italic" title={reel.caption.summary ?? undefined}>
+                                “{reel.caption.hook}”
+                              </p>
+                            ) : null}
                             {reel.removedFromDrive ? (
                               <Badge tone="neutral" className="mt-1">
                                 <FolderX />

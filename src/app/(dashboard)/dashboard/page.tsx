@@ -7,6 +7,7 @@ import { KpiGrid } from "@/components/dashboard/kpi-grid";
 import { OverviewSkeleton } from "@/components/dashboard/overview-skeleton";
 import { PipelineBreakdown } from "@/components/dashboard/pipeline-breakdown";
 import { PublishingChart } from "@/components/dashboard/publishing-chart";
+import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { PageHeader } from "@/components/shared/page-header";
 import { SampleDataBadge } from "@/components/shared/sample-data-badge";
 import { MODULES } from "@/config/navigation";
@@ -57,6 +58,11 @@ export default function OverviewPage() {
         description={MODULES.overview.description}
         meta={preview ? <SampleDataBadge /> : null}
       />
+      {!preview ? (
+        <Suspense fallback={null}>
+          <SetupChecklist />
+        </Suspense>
+      ) : null}
       <Suspense fallback={<OverviewSkeleton />}>
         <OverviewContent />
       </Suspense>

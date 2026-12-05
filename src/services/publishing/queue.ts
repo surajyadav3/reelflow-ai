@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReelValidation } from "@/lib/drive/types";
 import { renderCaption } from "@/lib/publishing/caption";
+import { getGeminiConfig } from "@/lib/env";
+import { combineAudiences, defaultPeakHoursUtc, nextBestSlot, peakHours } from "@/lib/publishing/best-time";
 import { deriveReelStatus, nextSlot, planTargets, type Platform } from "@/lib/publishing/plan";
 import { logActivity } from "@/services/activity";
 import { enqueueJob } from "@/services/jobs/enqueue";
@@ -16,12 +18,16 @@ export type PublishingSettings = {
   hashtags: string[];
   defaultPlatforms: Platform[];
   spacingMinutes: number;
+  bestTime: boolean;
+  timezone: string;
 };
 
 export async function getPublishingSettings(supabase: Db): Promise<PublishingSettings> {
   const { data, error } = await supabase
     .from("app_settings")
-    .select("require_approval, publishing_paused, caption_template, default_hashtags, default_platforms, post_spacing_minutes")
+    .select(
+      "require_approval, publishing_paused, caption_template, default_hashtags, default_platforms, post_spacing_minutes, best_time_posting, timezone",
+    )
     .single();
   if (error) throw new Error(`Could not load settings: ${error.message}`);
   return {
@@ -31,7 +37,34 @@ export async function getPublishingSettings(supabase: Db): Promise<PublishingSet
     hashtags: data.default_hashtags,
     defaultPlatforms: data.default_platforms,
     spacingMinutes: data.post_spacing_minutes,
+    bestTime: data.best_time_posting,
+    timezone: data.timezone,
   };
+}
+
+/**
+ * The UTC hours posts may go out in: when followers are most online (Instagram
+ * insights), else default prime time in the app's timezone. Empty = any time.
+ */
+export async function getPeakHours(
+  supabase: Db,
+  settings: Pick<PublishingSettings, "bestTime" | "timezone">,
+  now = new Date(),
+): Promise<{ hours: number[]; source: "audience" | "default" | "off" }> {
+  if (!settings.bestTime) return { hours: [], source: "off" };
+  const { data } = await supabase
+    .from("social_accounts")
+    .select("audience_hours")
+    .eq("platform", "instagram")
+    .eq("connection_status", "connected");
+  const combined = combineAudiences((data ?? []).map((a) => a.audience_hours as number[] | null));
+  if (combined) return { hours: peakHours(combined), source: "audience" };
+  return { hours: defaultPeakHoursUtc(settings.timezone, now), source: "default" };
+}
+
+/** Spacing first, then the next good hour. */
+function slotAfter(last: Date | null, settings: PublishingSettings, peaks: number[], now: Date): Date {
+  return nextBestSlot(nextSlot(last, settings.spacingMinutes, now), peaks);
 }
 
 /** Latest slot already taken by a scheduled, in-flight or published post. */
@@ -84,8 +117,8 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
 
   const { data: reels, error } = await supabase
     .from("reels")
-    .select("id, file_name, validation")
-    .eq("status", "uploaded")
+    .select("id, file_name, validation, status")
+    .in("status", ["uploaded", "content_generated"])
     .is("drive_removed_at", null)
     .in("validation->>status", ["ok", "issues"])
     .order("created_at", { ascending: true })
@@ -94,8 +127,17 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
   if (reels.length === 0) return { planned: 0 };
 
   const settings = await getPublishingSettings(supabase);
+  const { hours: peaks } = await getPeakHours(supabase, settings, now);
+  const aiOn = !!getGeminiConfig();
+  const { data: contents } = await supabase
+    .from("generated_content")
+    .select("reel_id, instagram_caption, facebook_caption")
+    .in("reel_id", reels.map((r) => r.id))
+    .eq("is_selected", true);
+  const captionsFor = new Map((contents ?? []).map((c) => [c.reel_id, c]));
   let slot = await lastSlot(supabase);
   let planned = 0;
+  let captioning = 0;
 
   for (const reel of reels) {
     const plan = planTargets(reel.validation as ReelValidation | null, targets, settings.defaultPlatforms);
@@ -112,8 +154,20 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
       continue;
     }
 
-    const caption = renderCaption(settings.captionTemplate, { fileName: reel.file_name }, settings.hashtags);
-    const at = settings.requireApproval ? null : nextSlot(slot, settings.spacingMinutes, now);
+    // AI captions first (Gemini watches the file); the template is the fallback.
+    if (aiOn && reel.status === "uploaded") {
+      if (captioning < 5) {
+        await enqueueJob("content.generate", { reelId: reel.id }, { dedupeKey: `content:${reel.id}`, maxAttempts: 3 });
+        captioning++;
+      }
+      continue;
+    }
+
+    const ai = captionsFor.get(reel.id);
+    const template = renderCaption(settings.captionTemplate, { fileName: reel.file_name }, settings.hashtags);
+    const captionFor = (platform: Platform) =>
+      (platform === "instagram" ? ai?.instagram_caption : ai?.facebook_caption) ?? template;
+    const at = settings.requireApproval ? null : slotAfter(slot, settings, peaks, now);
     const { data: inserted, error: insertError } = await supabase
       .from("publications")
       .insert(
@@ -121,7 +175,7 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
           reel_id: reel.id,
           social_account_id: t.accountId,
           platform: t.platform,
-          caption,
+          caption: captionFor(t.platform),
           status: at ? ("scheduled" as const) : ("draft" as const),
           scheduled_at: at?.toISOString() ?? null,
         })),
@@ -161,7 +215,8 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
 /** Approve drafts: schedule them in the next free slot. */
 export async function approveReel(supabase: Db, reelId: string, userId: string, now = new Date()) {
   const settings = await getPublishingSettings(supabase);
-  const at = nextSlot(await lastSlot(supabase), settings.spacingMinutes, now);
+  const { hours: peaks } = await getPeakHours(supabase, settings, now);
+  const at = slotAfter(await lastSlot(supabase), settings, peaks, now);
   const { data, error } = await supabase
     .from("publications")
     .update({ status: "scheduled", scheduled_at: at.toISOString(), created_by: userId })

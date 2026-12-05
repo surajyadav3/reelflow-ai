@@ -2,7 +2,7 @@ import { Activity, CircleCheck, CircleX, Clock, Lock, LoaderCircle, Pause, Send,
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AutomationForm } from "@/app/(dashboard)/settings/automation-form";
-import { PauseButton, PublishingForm } from "@/app/(dashboard)/settings/publishing-form";
+import { PauseButton, PublishingForm, type PublishingExtras } from "@/app/(dashboard)/settings/publishing-form";
 import { TestJobButton } from "@/app/(dashboard)/settings/test-job-button";
 import { IntegrationPill } from "@/components/shared/integration-pill";
 import { PageHeader } from "@/components/shared/page-header";
@@ -10,7 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MODULES } from "@/config/navigation";
-import { getDataMode } from "@/lib/env";
+import { getDataMode, getGeminiConfig } from "@/lib/env";
+import { describeHours } from "@/lib/publishing/best-time";
+import { createClient } from "@/lib/supabase/server";
+import { getPeakHours } from "@/services/publishing/queue";
 import { getIntegrationStatuses } from "@/lib/integrations";
 import { supportedTimezones } from "@/lib/time";
 import { getAutomationSettings, getJobRunnerHealth } from "@/services/settings";
@@ -23,7 +26,7 @@ const STACK = [
   { service: "Database & auth", choice: "Supabase Free", note: "500 MB Postgres, Auth, pg_cron" },
   { service: "Background jobs", choice: "Supabase pg_cron → /api/cron/tick", note: "No separate worker server" },
   { service: "Video storage", choice: "None — streamed from Drive", note: "Drive → server → Meta, nothing stored" },
-  { service: "AI", choice: "Gemini free tier", note: "Switch to OpenAI with AI_PROVIDER" },
+  { service: "AI captions", choice: "Gemini free tier", note: "Watches each file via the free Files API (deleted after 48 h)" },
   { service: "Publishing", choice: "Meta Graph API", note: "Official API, free; Meta fetches files via signed links" },
 ];
 
@@ -41,6 +44,15 @@ async function AutomationSettingsLive() {
 
 async function PublishingLive() {
   const settings = await getAutomationSettings();
+  const gemini = getGeminiConfig();
+  const peak = await getPeakHours(await createClient(), { bestTime: true, timezone: settings.timezone });
+  const extras: PublishingExtras = {
+    ai: { on: !!gemini, model: gemini?.model ?? null },
+    peak: {
+      source: peak.source,
+      label: `${describeHours(peak.hours, settings.timezone)} (${settings.timezone.replaceAll("_", " ")})`,
+    },
+  };
   return (
     <div className="space-y-5">
       <div
@@ -69,7 +81,7 @@ async function PublishingLive() {
         </div>
         <PauseButton paused={settings.publishingPaused} />
       </div>
-      <PublishingForm settings={settings} />
+      <PublishingForm settings={settings} extras={extras} />
     </div>
   );
 }

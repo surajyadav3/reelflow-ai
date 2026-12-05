@@ -25,9 +25,14 @@ export function planTargets(
   if (!validation || validation.status === "pending") {
     return { kind: "wait", reason: "Waiting for Drive to finish processing" };
   }
-  const usable = accounts.filter((a) => a.connected && a.publishingEnabled);
+  // No account to post to on the chosen platforms (e.g. only the Facebook Page
+  // is connected while posting is Instagram-only): wait rather than give up, so
+  // the file is posted as soon as the account is connected or switched on.
+  const usable = accounts.filter(
+    (a) => a.connected && a.publishingEnabled && defaultPlatforms.includes(a.platform),
+  );
   if (usable.length === 0) {
-    return { kind: "none", reason: "Connect Instagram or Facebook (and switch on “Post here”) to publish" };
+    return { kind: "wait", reason: "Connect Instagram (and switch on “Post here”) to publish" };
   }
 
   const targets: { accountId: string; platform: Platform }[] = [];

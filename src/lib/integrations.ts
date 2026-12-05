@@ -54,9 +54,9 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
   {
     id: "ai",
     name: "AI provider",
-    description: "Product identification and caption generation (Gemini free tier by default).",
+    description: "Captions that watch each video (Gemini free tier). Product identification follows in Phase 6.",
     requiredEnv: [],
-    phase: 6,
+    phase: 4,
   },
 ];
 

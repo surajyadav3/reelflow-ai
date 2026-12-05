@@ -11,7 +11,7 @@ import type { ReelRow, ReelsLibraryData } from "@/types/reels";
 const NOW = Date.parse("2026-12-02T09:00:00Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
-type Sample = Omit<ReelRow, "id" | "validation" | "removedFromDrive" | "statusDetail" | "mediaKind" | "publications"> &
+type Sample = Omit<ReelRow, "id" | "validation" | "removedFromDrive" | "statusDetail" | "mediaKind" | "publications" | "caption"> &
   Partial<Pick<ReelRow, "removedFromDrive" | "statusDetail">>;
 
 const SAMPLES: Sample[] = [
@@ -42,6 +42,7 @@ export const sampleReelsLibrary: ReelsLibraryData = {
     statusDetail: null,
     mediaKind: "video" as const,
     publications: [],
+    caption: null,
     ...s,
     validation: validateReel(s, new Date(NOW)),
   })),

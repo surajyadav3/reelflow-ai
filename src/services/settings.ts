@@ -14,6 +14,8 @@ export type AutomationSettings = {
   captionTemplate: string;
   defaultHashtags: string[];
   postSpacingMinutes: number;
+  captionGuidelines: string;
+  bestTimePosting: boolean;
 };
 
 export type JobRunnerHealth = {
@@ -38,7 +40,7 @@ export async function getAutomationSettings(): Promise<AutomationSettings> {
   const { data, error } = await supabase
     .from("app_settings")
     .select(
-      "require_approval, match_confidence_threshold, default_platforms, timezone, publishing_paused, caption_template, default_hashtags, post_spacing_minutes",
+      "require_approval, match_confidence_threshold, default_platforms, timezone, publishing_paused, caption_template, default_hashtags, post_spacing_minutes, caption_guidelines, best_time_posting",
     )
     .single();
   if (error) throw new Error(`Settings query failed: ${error.message}`);
@@ -51,6 +53,8 @@ export async function getAutomationSettings(): Promise<AutomationSettings> {
     captionTemplate: data.caption_template,
     defaultHashtags: data.default_hashtags,
     postSpacingMinutes: data.post_spacing_minutes,
+    captionGuidelines: data.caption_guidelines,
+    bestTimePosting: data.best_time_posting,
   };
 }
 

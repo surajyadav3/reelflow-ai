@@ -124,6 +124,13 @@ describe("signed media links", () => {
     expect(verifyMediaToken(token, secret, 1_000_000 + 61_000)).toBeNull();
     expect(verifyMediaToken("garbage", secret)).toBeNull();
   });
+  it("carries a signed Instagram-photo variant that can't be added by hand", () => {
+    const token = signMediaToken("f1", secret, { variant: "ig-photo" });
+    expect(verifyMediaToken(token, secret)).toEqual({ driveFileId: "f1", variant: "ig-photo" });
+    const [, sig] = signMediaToken("f1", secret).split(".");
+    const added = Buffer.from(JSON.stringify({ v: "m1", f: "f1", e: 9e9, x: "ig-photo" })).toString("base64url");
+    expect(verifyMediaToken(`${added}.${sig}`, secret)).toBeNull();
+  });
   it("gives the URL a safe file name with the right extension", () => {
     expect(mediaFileName("My Video (final).MOV", "video/quicktime")).toBe("My-Video-final-.mov");
     expect(mediaFileName("photo.jpeg", "image/jpeg")).toBe("photo.jpg");

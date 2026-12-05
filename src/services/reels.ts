@@ -21,7 +21,7 @@ export async function getReelsLibrary(): Promise<ReelsLibraryData> {
     supabase
       .from("reels")
       .select(
-        "id, drive_file_id, file_name, mime_type, media_kind, size_bytes, duration_ms, width, height, status, status_detail, validation, drive_removed_at, created_at, publications(id, platform, status, scheduled_at, permalink, last_error)",
+        "id, drive_file_id, file_name, mime_type, media_kind, size_bytes, duration_ms, width, height, status, status_detail, validation, drive_removed_at, created_at, publications(id, platform, status, scheduled_at, permalink, last_error), generated_content(hook, summary, is_selected)",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
@@ -76,6 +76,10 @@ export async function getReelsLibrary(): Promise<ReelsLibraryData> {
       fileName: r.file_name,
       mimeType: r.mime_type,
       mediaKind: r.media_kind === "image" ? "image" : "video",
+      caption: (() => {
+        const c = r.generated_content.find((g) => g.is_selected);
+        return c ? { hook: c.hook, summary: c.summary } : null;
+      })(),
       publications: r.publications
         .filter((p) => p.status !== "cancelled")
         .map((p) => ({

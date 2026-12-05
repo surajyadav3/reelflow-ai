@@ -152,7 +152,8 @@ professional account** (Business or Creator) **linked to that Page**.
    - Optional but recommended: **Configurations → Create** a configuration of type *User access
      token* with these permissions, and put its ID in `META_LOGIN_CONFIG_ID`:
      `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`,
-     `instagram_content_publish`, `business_management`. Without a configuration ReelFlow
+     `instagram_content_publish`, `instagram_manage_insights` (for best-time posting),
+     `business_management`. Without a configuration ReelFlow
      requests the same permissions directly.
 3. **Keep the app in Development mode** for your own accounts. You're its admin, so no App Review
    is needed to post to your own Page and Instagram. Meta's docs are unclear on whether posts from
@@ -180,10 +181,40 @@ How posting works (all official Graph API, v27.0):
 - Page tokens are stored encrypted (AES-256-GCM) and every Graph call carries an
   `appsecret_proof`. Tokens never reach the browser.
 
-Settings → **Publishing**: *Post automatically* or *Ask me first*, **Pause posting**, minutes
-between posts (default 30 — a folder of 20 files goes out over 10 hours, not all at once),
-caption template (`{title}` = file name as words) and hashtags. AI captions replace the template
-in Phase 6.
+Settings → **Publishing**: *Post automatically* or *Ask me first*, **Pause posting**, *Post when
+followers are most online*, minutes between posts (default 30), brand notes for the AI, brand
+hashtags, and a fallback caption template (`{title}` = file name as words).
+
+---
+
+## AI captions & reach
+
+**Captions (free Gemini key):** [aistudio.google.com](https://aistudio.google.com) → *Get API key*
+→ add `GEMINI_API_KEY` to `.env.local` and Vercel. For every new file, Gemini **watches the
+video** (or looks at the photo) — not just the file name — and writes, in English:
+- an attention-grabbing first line (≤ 110 characters, the part shown before "more"),
+- 1–3 short lines with 1–2 searchable keywords (Instagram search reads captions),
+- a call to action chosen per clip: shop ("Tap the link in bio") when a product is the focus,
+  otherwise engagement (a question, "Save this", "Send this to…"),
+- 3–5 specific hashtags (no #fyp/#viral spam) plus your brand hashtags,
+- a separate, warmer Facebook version with fewer hashtags,
+- the best **cover frame** for the Reel (sent to Instagram as `thumb_offset`).
+
+It's told never to invent prices, offers or claims. Add your brand name, tone and rules under
+Settings → *Brand notes*. Videos up to 120 MB are uploaded to Gemini's free Files API (deleted
+after 48 h; ReelFlow deletes them right after captioning); bigger ones are captioned from a still.
+Models: `gemini-3.8-flash`, falling back to `gemini-3.5-flash-lite` when busy (both free,
+checked 2026-12-03). If AI fails, the template is used, so posting is never blocked. The free tier
+lets Google use the content to improve its products.
+
+**When posts go out:** once a day ReelFlow reads Instagram's *online followers* insight (last 7
+days) and schedules posts in the 3–6 hours your followers are most active; Facebook follows the
+same hours. Until there's data (Instagram needs **100+ followers**, and `instagram_manage_insights`
+must be granted) it uses prime time: 12–2 pm and 7–10 pm in your Settings timezone. Meta doesn't
+document the timezone of those hours; ReelFlow treats them as US Pacific time.
+
+**Other reach settings:** Reels are shared to the main feed as well as the Reels tab
+(`share_to_feed`); posts are spaced so followers aren't flooded; HEIC photos go to Facebook only.
 
 ---
 
@@ -265,6 +296,7 @@ Google Drive ──stream──▶ Next.js API (Vercel) ──stream──▶ Me
 | `…007_drive` | `reels.validation` (per-platform eligibility) and `reels.drive_removed_at` |
 | `…008_publishing` | Photos (`reels.media_kind`), `rejected` status, posting mode/pause/caption template/hashtags in `app_settings`, per-account `publishing_enabled` |
 | `…009_publish_queue` | `defer_job()` (wait on Meta without using a retry), `post_spacing_minutes` |
+| `…010_ai_captions_best_time` | Caption summary/cover/product flag, brand notes, best-time switch, per-account audience hours |
 
 Changes from the original brief: `scheduled_posts` and `published_posts` are merged into
 **`publications`** so the two platforms are independent. `reels.video_storage_path` is dropped
@@ -327,7 +359,8 @@ Settings → *Integrations* shows which are missing, by name only.
 | 2 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ADMIN_EMAILS`, `CRON_SECRET` |
 | 3 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` |
 | 4 | `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_API_VERSION`, optional `META_LOGIN_CONFIG_ID` |
-| 6 | `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (or `OPENAI_API_KEY`, `OPENAI_MODEL`) |
+| 4 | `GEMINI_API_KEY`, optional `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` (AI captions) |
+| 6 | `AI_PROVIDER` (OpenAI is planned, not wired up yet) |
 | 8 | `META_WEBHOOK_VERIFY_TOKEN` |
 
 ---
@@ -339,9 +372,9 @@ Settings → *Integrations* shows which are missing, by name only.
 | 1 | Next.js + Tailwind foundation, dashboard UI, placeholders | ✅ Done |
 | 2 | Supabase schema + RLS, admin sign-in, job queue + pg_cron tick, live Overview & Settings | ✅ Done |
 | 3 | Google Drive OAuth, folder watch (Changes API), Reels validation, Reels Library | ✅ Done |
-| 4 | Meta OAuth, Instagram + Facebook Reels & photo publishing (streamed from Drive), auto-post / approval, Vercel deploy | ✅ Done |
+| 4 | Meta OAuth, Instagram + Facebook Reels & photo publishing (streamed from Drive), auto-post / approval, AI captions (Gemini watches each file), best-time posting, Vercel deploy | ✅ Done |
 | 5 | Product websites + extraction adapters, robots.txt, live search + cache | ⏳ Next |
-| 6 | AI product identification + Content Studio | |
+| 6 | AI product identification + Content Studio (edit/regenerate captions) | |
 | 7 | Scheduler calendar, edit/cancel, per-platform retries | |
 | 8 | Analytics, webhooks, rate limiting, deployment guide | |
 
@@ -362,8 +395,11 @@ Settings → *Integrations* shows which are missing, by name only.
   (`npm run test:live`). The first real post is the final check.
 - **Posting needs the deployed app** (Meta must download files over public HTTPS). From
   localhost, posts fail with a message saying so.
-- Captions come from the Settings template until AI captions (Phase 6). There's no per-post
-  caption editing yet (Phase 7's scheduler).
+- No per-post caption editing or "regenerate" yet (Phase 6 Content Studio); in *Ask me first*
+  mode you see the AI caption before approving.
+- The AI caption → Gemini round trip and the Instagram insights call can only be tried with your
+  keys; the code around them is tested with fakes (`npm test`, `npm run test:live`).
+- Best-time hours assume Meta reports `online_followers` in US Pacific time (undocumented).
 - Instagram photos must be JPEG (Meta's rule); HEIC/PNG photos go to Facebook only.
 - No carousels, Stories, or cover-image selection for Reels yet.
 - One watched folder, direct children only (no subfolders).

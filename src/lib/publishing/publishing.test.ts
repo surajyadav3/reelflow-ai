@@ -78,7 +78,14 @@ describe("planTargets", () => {
       kind: "none",
       reason: "Instagram: too long",
     });
-    expect(planTargets(validation(), [{ ...ig, connected: false }], ["instagram"]).kind).toBe("none");
+  });
+
+  it("waits (never gives up) while no account is ready on the chosen platforms", () => {
+    expect(planTargets(validation(), [{ ...ig, connected: false }], ["instagram"]).kind).toBe("wait");
+    expect(planTargets(validation(), [{ ...ig, publishingEnabled: false }], ["instagram"]).kind).toBe("wait");
+    // Only the Facebook Page connected while posting is Instagram-only.
+    expect(planTargets(validation(), [fb], ["instagram"]).kind).toBe("wait");
+    expect(planTargets(validation(), [], ["instagram"]).kind).toBe("wait");
   });
 });
 
