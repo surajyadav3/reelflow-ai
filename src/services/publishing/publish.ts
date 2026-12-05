@@ -13,7 +13,7 @@ import {
   igPublish,
   igPublishingQuota,
 } from "@/lib/meta/publish";
-import { mediaFileName, signMediaToken } from "@/lib/media/signed-url";
+import { mediaFileName, signMediaToken, type MediaVariant } from "@/lib/media/signed-url";
 import { logActivity } from "@/services/activity";
 import { DeferJob, PermanentJobError } from "@/services/jobs/errors";
 import { getAccountGraph, handleMetaAuthError, MetaReconnectRequired } from "@/services/meta/accounts";
@@ -30,11 +30,19 @@ const MAX_PROCESSING_MS = 30 * 60_000;
 
 const platformLabel = (p: string) => (p === "instagram" ? "Instagram" : "Facebook");
 
-export function buildMediaUrl(reel: { drive_file_id: string; file_name: string; mime_type: string }): string {
+/**
+ * Signed link Meta downloads the file from. `variant: "ig-photo"` serves a
+ * photo converted to an Instagram-ready JPEG (any shape, PNG/WebP/…).
+ */
+export function buildMediaUrl(
+  reel: { drive_file_id: string; file_name: string; mime_type: string },
+  { variant }: { variant?: MediaVariant } = {},
+): string {
   const secret = getTokenEncryptionKey();
   if (!secret) throw new PermanentJobError("TOKEN_ENCRYPTION_KEY is not set");
-  const token = signMediaToken(reel.drive_file_id, secret);
-  return `${getAppUrl()}/api/media/${token}/${mediaFileName(reel.file_name, reel.mime_type)}`;
+  const token = signMediaToken(reel.drive_file_id, secret, { variant });
+  const mime = variant === "ig-photo" ? "image/jpeg" : reel.mime_type;
+  return `${getAppUrl()}/api/media/${token}/${mediaFileName(reel.file_name, mime)}`;
 }
 
 type Ctx = { supabase: Db; job: Tables<"jobs">; signal: AbortSignal };
@@ -130,10 +138,17 @@ export async function runPublication(publicationId: string, { supabase, job, sig
         if (quota && quota.used >= quota.total) {
           throw new DeferJob(QUOTA_RECHECK_SECONDS, `Instagram's 24-hour limit reached (${quota.used}/${quota.total})`);
         }
+        const { data: content } = await supabase
+          .from("generated_content")
+          .select("cover_offset_ms")
+          .eq("reel_id", pub.reel_id)
+          .eq("is_selected", true)
+          .maybeSingle();
         const containerId = await igCreateContainer(graph, account.account_id, {
           kind: reel.media_kind === "image" ? "image" : "video",
-          url: buildMediaUrl(reel),
+          url: buildMediaUrl(reel, reel.media_kind === "image" ? { variant: "ig-photo" } : {}),
           caption,
+          coverOffsetMs: reel.media_kind === "image" ? null : content?.cover_offset_ms,
         });
         await saveContainer(containerId);
         throw new DeferJob(reel.media_kind === "image" ? 5 : POLL_SECONDS, "Instagram is processing the upload");

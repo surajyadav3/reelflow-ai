@@ -106,3 +106,20 @@ export function isPublicAppUrl(): boolean {
   const url = getAppUrl();
   return url.startsWith("https://") && !/\/\/(localhost|127\.|\[::1\])/.test(url);
 }
+
+export type GeminiConfig = { apiKey: string; model: string; fallbackModel: string };
+
+/**
+ * Gemini (free tier) for captions. Models checked 2026-12-03: gemini-3.8-flash and
+ * gemini-3.5-flash-lite are stable and free. OpenAI isn't wired up yet.
+ */
+export function getGeminiConfig(): GeminiConfig | null {
+  if ((read("AI_PROVIDER") ?? "gemini").toLowerCase() !== "gemini") return null;
+  const apiKey = read("GEMINI_API_KEY");
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    model: read("GEMINI_MODEL") ?? "gemini-3.8-flash",
+    fallbackModel: read("GEMINI_FALLBACK_MODEL") ?? "gemini-3.5-flash-lite",
+  };
+}

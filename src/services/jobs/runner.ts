@@ -79,6 +79,7 @@ async function runJob(
           job,
           supabase,
           signal: controller.signal,
+          deadline: Date.now() + timeoutMs,
         }),
         timeout,
       ]);
@@ -126,7 +127,7 @@ async function runJob(
  * sync is queued or running, another isn't added.
  */
 async function scheduleRecurring(supabase: SupabaseClient<Database>) {
-  const enqueue = async (type: "drive.sync" | "publish.plan") => {
+  const enqueue = async (type: "drive.sync" | "publish.plan" | "insights.refresh") => {
     const { error } = await supabase.rpc("enqueue_job", {
       p_type: type,
       p_payload: {},
@@ -136,7 +137,8 @@ async function scheduleRecurring(supabase: SupabaseClient<Database>) {
     if (error) console.error(`[jobs] could not schedule ${type}`, error.message);
   };
 
-  const [drive, accounts] = await Promise.all([
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+  const [drive, accounts, staleAudience] = await Promise.all([
     getGoogleOAuthConfig()
       ? supabase.from("integration_connections").select("connection_status, settings").eq("provider", "google_drive").maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -145,12 +147,19 @@ async function scheduleRecurring(supabase: SupabaseClient<Database>) {
       .select("id", { count: "exact", head: true })
       .eq("connection_status", "connected")
       .eq("publishing_enabled", true),
+    supabase
+      .from("social_accounts")
+      .select("id", { count: "exact", head: true })
+      .eq("platform", "instagram")
+      .eq("connection_status", "connected")
+      .or(`audience_updated_at.is.null,audience_updated_at.lt."${dayAgo}"`),
   ]);
 
   const folderId = (drive.data?.settings as { folder_id?: string } | null)?.folder_id;
   const jobs: Promise<void>[] = [];
   if (drive.data?.connection_status === "connected" && folderId) jobs.push(enqueue("drive.sync"));
   if ((accounts.count ?? 0) > 0) jobs.push(enqueue("publish.plan"));
+  if ((staleAudience.count ?? 0) > 0) jobs.push(enqueue("insights.refresh"));
   await Promise.all(jobs);
 }
 

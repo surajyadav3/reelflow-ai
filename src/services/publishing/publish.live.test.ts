@@ -30,7 +30,7 @@ const PREFIX = "livetest-";
 const supabase = createAdminClient();
 const ids = { accounts: [] as string[], reels: [] as string[] };
 let skipReason: string | null = null;
-let originalSettings: { require_approval: boolean; post_spacing_minutes: number } | null = null;
+let originalSettings: { require_approval: boolean; post_spacing_minutes: number; best_time_posting: boolean } | null = null;
 
 // ── Fake Graph API ──────────────────────────────────────────────────────────
 const metaCalls: { method: string; path: string; params: URLSearchParams; headers: Record<string, string> }[] = [];
@@ -167,11 +167,12 @@ beforeAll(async () => {
   process.env.META_APP_ID = "livetest-app";
   process.env.META_APP_SECRET = "livetest-secret";
   process.env.NEXT_PUBLIC_APP_URL = "https://reelflow.test";
+  process.env.GEMINI_API_KEY = ""; // template captions unless a test turns AI on
   vi.stubGlobal("fetch", fakeFetch);
 
-  const { data: settings } = await supabase.from("app_settings").select("require_approval, post_spacing_minutes").single();
+  const { data: settings } = await supabase.from("app_settings").select("require_approval, post_spacing_minutes, best_time_posting").single();
   originalSettings = settings;
-  await supabase.from("app_settings").update({ require_approval: false, post_spacing_minutes: 30 }).eq("id", true);
+  await supabase.from("app_settings").update({ require_approval: false, post_spacing_minutes: 30, best_time_posting: false }).eq("id", true);
 
   const token = encryptSecret("livetest-page-token");
   const { data, error } = await supabase
@@ -203,6 +204,7 @@ afterAll(async () => {
   await supabase.from("activity_log").delete().like("message", "%item%scheduled to post%").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
   await supabase.from("activity_log").delete().like("message", "%waiting for approval%").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
   await supabase.from("publications").delete().in("reel_id", ids.reels);
+  await supabase.from("generated_content").delete().in("reel_id", ids.reels);
   await supabase.from("reels").delete().in("id", ids.reels);
   await supabase.from("social_accounts").delete().in("id", ids.accounts);
   if (originalSettings) await supabase.from("app_settings").update(originalSettings).eq("id", true);
@@ -270,6 +272,40 @@ describe("publishing (live DB, fake Meta)", () => {
     const [fbDone, igDone] = await pubsFor(photo);
     expect(igDone?.status).toBe("published");
     expect(fbDone).toMatchObject({ status: "published", media_id: "page1_ph1" });
+  });
+
+  it("with AI on, captions come first and each platform gets its own", async ({ skip }) => {
+    if (skipReason) skip(skipReason);
+    process.env.GEMINI_API_KEY = "livetest-fake-key";
+    try {
+      await supabase.from("app_settings").update({ require_approval: true }).eq("id", true);
+      const reel = await addReel(4, "video");
+      enqueued.length = 0;
+      await planNewReels(supabase);
+      // Not planned yet: a caption job is queued instead.
+      expect(await pubsFor(reel)).toHaveLength(0);
+      expect(enqueued).toEqual([expect.objectContaining({ type: "content.generate", payload: { reelId: reel }, dedupeKey: `content:${reel}` })]);
+
+      // What the caption job saves:
+      await supabase.from("generated_content").insert({
+        reel_id: reel,
+        version: 1,
+        instagram_caption: "IG hook\n\n#a #b",
+        facebook_caption: "FB hook\n\n#a",
+        hook: "IG hook",
+        hashtags: ["#a", "#b"],
+        cover_offset_ms: 2500,
+        is_selected: true,
+      });
+      await supabase.from("reels").update({ status: "content_generated" }).eq("id", reel);
+      await planNewReels(supabase);
+      const [fb, ig] = await pubsFor(reel);
+      expect(ig).toMatchObject({ status: "draft", caption: "IG hook\n\n#a #b" });
+      expect(fb).toMatchObject({ status: "draft", caption: "FB hook\n\n#a" });
+      await rejectReel(supabase, reel);
+    } finally {
+      process.env.GEMINI_API_KEY = "";
+    }
   });
 
   it("approval mode drafts new files; reject cancels them", async ({ skip }) => {

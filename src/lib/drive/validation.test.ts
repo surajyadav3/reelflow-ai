@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mediaMetaFromDrive, validateImage, validateMedia, validateReel, type VideoMeta } from "@/lib/drive/validation";
+import { instagramPhotoCanvas, mediaMetaFromDrive, validateImage, validateMedia, validateReel, type VideoMeta } from "@/lib/drive/validation";
 
 const reel = (overrides: Partial<VideoMeta> = {}): VideoMeta => ({
   mimeType: "video/mp4",
@@ -113,27 +113,45 @@ describe("photos", () => {
     expect(validateImage(photo()).status).toBe("ok");
   });
 
-  it("Instagram is JPEG-only; Facebook takes PNG; HEIC fails both", () => {
+  it("PNG is converted for Instagram (a warning, not an error); HEIC fails both", () => {
     const png = validateImage(photo({ mimeType: "image/png", sizeBytes: 500_000 }));
-    expect(png.instagram.ok).toBe(false);
+    expect(png.instagram.ok).toBe(true);
+    expect(png.instagram.warnings[0]).toMatch(/converted to JPEG/);
     expect(png.facebook.ok).toBe(true);
     const heic = validateImage(photo({ mimeType: "image/heic" }));
     expect(heic.instagram.ok).toBe(false);
     expect(heic.facebook.ok).toBe(false);
   });
 
-  it("enforces 8 MB on Instagram and 10 MB on Facebook", () => {
+  it("resizes big photos for Instagram; enforces 10 MB on Facebook", () => {
     const big = validateImage(photo({ sizeBytes: 9_000_000 }));
-    expect(big.instagram.ok).toBe(false);
+    expect(big.instagram.ok).toBe(true);
+    expect(big.instagram.warnings[0]).toMatch(/resized/);
     expect(big.facebook.ok).toBe(true);
     expect(validateImage(photo({ sizeBytes: 11_000_000 })).facebook.ok).toBe(false);
   });
 
-  it("Instagram needs 4:5 to 1.91:1 — a 9:16 photo is Facebook-only", () => {
+  it("photos outside 4:5–1.91:1 get borders for Instagram instead of failing", () => {
     const tall = validateImage(photo({ width: 1080, height: 1920 }));
-    expect(tall.instagram.ok).toBe(false);
+    expect(tall.instagram.ok).toBe(true);
+    expect(tall.instagram.warnings[0]).toMatch(/4:5/);
     expect(tall.facebook.ok).toBe(true);
-    expect(validateImage(photo({ width: 1080, height: 1080 })).instagram.ok).toBe(true);
+    const square = validateImage(photo({ width: 1080, height: 1080 }));
+    expect(square.instagram.warnings).toEqual([]);
+    expect(validateImage(photo({ width: 3000, height: 1000 })).instagram.warnings[0]).toMatch(/1\.91:1/);
+  });
+
+  it("plans an Instagram canvas: ≤ 1440 wide, padded to 4:5 or 1.91:1, never cropped", () => {
+    const poster = instagramPhotoCanvas(2304, 3200);
+    expect(poster.width).toBeLessThanOrEqual(1440);
+    expect(poster.width / poster.height).toBeGreaterThanOrEqual(0.8);
+    expect(poster.width / poster.height).toBeLessThan(0.802);
+    expect(poster.imageHeight).toBe(poster.height); // tall: borders left and right only
+    expect(poster.padX).toBeGreaterThan(0);
+    const wide = instagramPhotoCanvas(3000, 1000);
+    expect(wide.width / wide.height).toBeLessThanOrEqual(1.91);
+    expect(wide.padX).toBe(0);
+    expect(instagramPhotoCanvas(1080, 1350)).toMatchObject({ width: 1080, height: 1350, padX: 0, padY: 0, scale: 1 });
   });
 
   it("dispatches by kind and reads image metadata from Drive", () => {

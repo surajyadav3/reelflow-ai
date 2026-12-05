@@ -3,6 +3,7 @@
 import { Check, CircleCheck, Film, PenLine, ScanSearch, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { PublishControls } from "@/components/reels/publish-controls";
 import { FacebookIcon, InstagramIcon } from "@/components/shared/brand-icons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ function formatDuration(seconds: number) {
 
 function sampleOnlyToast(action: string) {
   toast.info(`Sample data — nothing was ${action}.`, {
-    description: "Approvals and publishing go live in Phase 4.",
+    description: "Connect Supabase to approve and publish for real.",
   });
 }
 
@@ -145,9 +146,9 @@ export function ApprovalQueue({ items, mode, confidenceThreshold }: ApprovalQueu
                       )}
                     </div>
                   ) : (
-                    <p className="shrink-0 text-xs text-slate-400 sm:ml-auto">
-                      Approval actions arrive in Phase 4
-                    </p>
+                    <div className="shrink-0 sm:ml-auto [&>div]:mt-0">
+                      <PublishControls reelId={item.id} status="awaiting_approval" mode={mode} />
+                    </div>
                   )}
                 </li>
               );

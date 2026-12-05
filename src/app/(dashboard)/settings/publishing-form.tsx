@@ -38,7 +38,12 @@ export function PauseButton({ paused }: { paused: boolean }) {
   );
 }
 
-export function PublishingForm({ settings }: { settings: AutomationSettings }) {
+export type PublishingExtras = {
+  ai: { on: boolean; model: string | null };
+  peak: { label: string; source: "audience" | "default" | "off" };
+};
+
+export function PublishingForm({ settings, extras }: { settings: AutomationSettings; extras: PublishingExtras }) {
   const [result, formAction, pending] = useActionState<ActionResult, FormData>(updatePublishingSettings, null);
   const [template, setTemplate] = useState(settings.captionTemplate);
   const [hashtags, setHashtags] = useState(settings.defaultHashtags.join(" "));
@@ -87,6 +92,25 @@ export function PublishingForm({ settings }: { settings: AutomationSettings }) {
       </fieldset>
 
       <div className="space-y-1.5">
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            name="bestTime"
+            defaultChecked={settings.bestTimePosting}
+            className="mt-0.5 size-4 rounded border-slate-300 accent-indigo-600"
+          />
+          <span>
+            <span className="block text-sm font-medium text-slate-800">Post when followers are most online</span>
+            <span className="block text-xs text-slate-500">
+              {extras.peak.source === "audience"
+                ? `Learned from your Instagram followers: ${extras.peak.label}.`
+                : `Using prime time until Instagram has data (needs 100+ followers): ${extras.peak.label}.`}
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="space-y-1.5">
         <label htmlFor="postSpacingMinutes" className="text-sm font-medium text-slate-800">
           Minutes between posts
         </label>
@@ -107,9 +131,50 @@ export function PublishingForm({ settings }: { settings: AutomationSettings }) {
         </p>
       </div>
 
+      <div
+        className={
+          extras.ai.on
+            ? "rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-emerald-900"
+            : "rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        }
+      >
+        {extras.ai.on ? (
+          <>
+            <p className="font-medium">AI captions are on ({extras.ai.model})</p>
+            <p className="mt-0.5 text-xs">
+              Gemini watches each video or photo and writes an attention-grabbing first line, short body text, a call to action (shop for products, engagement
+              otherwise) and 3–5 targeted hashtags, with separate Instagram and Facebook versions. The template below is only used if AI fails.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="font-medium">AI captions are off</p>
+            <p className="mt-0.5 text-xs">
+              Add a free <code>GEMINI_API_KEY</code> (aistudio.google.com) and Gemini will watch each file and write the captions. Until then the template is used.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="captionGuidelines" className="text-sm font-medium text-slate-800">
+          Brand notes for AI captions <span className="font-normal text-slate-500">(optional)</span>
+        </label>
+        <textarea
+          id="captionGuidelines"
+          name="captionGuidelines"
+          rows={3}
+          maxLength={1000}
+          defaultValue={settings.captionGuidelines}
+          placeholder="e.g. We're Oshi Dori, an anime merch store. Friendly, playful tone. Shop link is in bio. Never mention prices."
+          className={fieldClass}
+        />
+        <p className="text-xs text-slate-500">Who you are, your tone, words to use or avoid. The AI never invents prices or offers.</p>
+      </div>
+
       <div className="space-y-1.5">
         <label htmlFor="captionTemplate" className="text-sm font-medium text-slate-800">
-          Caption template
+          {extras.ai.on ? "Fallback caption template" : "Caption template"}
         </label>
         <textarea
           id="captionTemplate"
@@ -123,13 +188,13 @@ export function PublishingForm({ settings }: { settings: AutomationSettings }) {
           aria-describedby="template-help"
         />
         <p id="template-help" className="text-xs text-slate-500">
-          <code className="rounded bg-slate-100 px-1">{"{title}"}</code> becomes the file name as words. AI captions replace this in a later phase.
+          <code className="rounded bg-slate-100 px-1">{"{title}"}</code> becomes the file name as words.
         </p>
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor="hashtags" className="text-sm font-medium text-slate-800">
-          Hashtags added to every post
+          Brand hashtags added to every post
         </label>
         <input
           id="hashtags"

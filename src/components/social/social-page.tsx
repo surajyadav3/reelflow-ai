@@ -45,7 +45,7 @@ const COPY = {
 
 /** Outcome of the Facebook Login round trip (?meta=…). */
 const NOTICES: Record<string, { tone: "success" | "warning" | "error"; text: string }> = {
-  connected: { tone: "success", text: "Instagram & Facebook connected. New files in the Drive folder will be posted per Settings → Publishing." },
+  connected: { tone: "success", text: "Connected. New files in the Drive folder are posted to the platforms chosen in Settings → Publishing (Instagram only for now)." },
   denied: { tone: "warning", text: "Facebook login was cancelled. Nothing was connected." },
   expired: { tone: "warning", text: "That login took too long or was already used. Please connect again." },
   not_configured: { tone: "error", text: "The Meta app isn't configured yet — add META_APP_ID and META_APP_SECRET (README → Meta setup)." },

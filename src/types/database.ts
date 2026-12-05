@@ -53,28 +53,28 @@ isOneToOne: false
                   ]
                 },"app_settings": {
                   Row: {
-                    "caption_template": string,"default_hashtags": (string)[],"default_platforms": (Database["public"]['Enums']["platform"])[],"id": boolean,"last_tick_at": string | null,"match_confidence_threshold": number,"post_spacing_minutes": number,"publishing_paused": boolean,"require_approval": boolean,"timezone": string,"updated_at": string
+                    "best_time_posting": boolean,"caption_guidelines": string,"caption_template": string,"default_hashtags": (string)[],"default_platforms": (Database["public"]['Enums']["platform"])[],"id": boolean,"last_tick_at": string | null,"match_confidence_threshold": number,"post_spacing_minutes": number,"publishing_paused": boolean,"require_approval": boolean,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "caption_template"?: string,"default_hashtags"?: (string)[],"default_platforms"?: (Database["public"]['Enums']["platform"])[],"id"?: boolean,"last_tick_at"?: string | null,"match_confidence_threshold"?: number,"post_spacing_minutes"?: number,"publishing_paused"?: boolean,"require_approval"?: boolean,"timezone"?: string,"updated_at"?: string
+                    "best_time_posting"?: boolean,"caption_guidelines"?: string,"caption_template"?: string,"default_hashtags"?: (string)[],"default_platforms"?: (Database["public"]['Enums']["platform"])[],"id"?: boolean,"last_tick_at"?: string | null,"match_confidence_threshold"?: number,"post_spacing_minutes"?: number,"publishing_paused"?: boolean,"require_approval"?: boolean,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "caption_template"?: string,"default_hashtags"?: (string)[],"default_platforms"?: (Database["public"]['Enums']["platform"])[],"id"?: boolean,"last_tick_at"?: string | null,"match_confidence_threshold"?: number,"post_spacing_minutes"?: number,"publishing_paused"?: boolean,"require_approval"?: boolean,"timezone"?: string,"updated_at"?: string
+                    "best_time_posting"?: boolean,"caption_guidelines"?: string,"caption_template"?: string,"default_hashtags"?: (string)[],"default_platforms"?: (Database["public"]['Enums']["platform"])[],"id"?: boolean,"last_tick_at"?: string | null,"match_confidence_threshold"?: number,"post_spacing_minutes"?: number,"publishing_paused"?: boolean,"require_approval"?: boolean,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"generated_content": {
                   Row: {
-                    "created_at": string,"cta": string | null,"facebook_caption": string | null,"hashtags": (string)[],"hook": string | null,"id": string,"instagram_caption": string | null,"is_selected": boolean,"model": string | null,"product_url": string | null,"reel_id": string,"tone": string | null,"version": number
+                    "cover_offset_ms": number | null,"created_at": string,"cta": string | null,"facebook_caption": string | null,"hashtags": (string)[],"hook": string | null,"id": string,"instagram_caption": string | null,"is_product": boolean | null,"is_selected": boolean,"model": string | null,"product_url": string | null,"reel_id": string,"summary": string | null,"tone": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"cta"?: string | null,"facebook_caption"?: string | null,"hashtags"?: (string)[],"hook"?: string | null,"id"?: string,"instagram_caption"?: string | null,"is_selected"?: boolean,"model"?: string | null,"product_url"?: string | null,"reel_id": string,"tone"?: string | null,"version": number
+                    "cover_offset_ms"?: number | null,"created_at"?: string,"cta"?: string | null,"facebook_caption"?: string | null,"hashtags"?: (string)[],"hook"?: string | null,"id"?: string,"instagram_caption"?: string | null,"is_product"?: boolean | null,"is_selected"?: boolean,"model"?: string | null,"product_url"?: string | null,"reel_id": string,"summary"?: string | null,"tone"?: string | null,"version": number
                   }
                   Update: {
-                    "created_at"?: string,"cta"?: string | null,"facebook_caption"?: string | null,"hashtags"?: (string)[],"hook"?: string | null,"id"?: string,"instagram_caption"?: string | null,"is_selected"?: boolean,"model"?: string | null,"product_url"?: string | null,"reel_id"?: string,"tone"?: string | null,"version"?: number
+                    "cover_offset_ms"?: number | null,"created_at"?: string,"cta"?: string | null,"facebook_caption"?: string | null,"hashtags"?: (string)[],"hook"?: string | null,"id"?: string,"instagram_caption"?: string | null,"is_product"?: boolean | null,"is_selected"?: boolean,"model"?: string | null,"product_url"?: string | null,"reel_id"?: string,"summary"?: string | null,"tone"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -253,14 +253,14 @@ isOneToOne: false
                   ]
                 },"social_accounts": {
                   Row: {
-                    "account_id": string,"account_name": string,"connected_by": string | null,"connection_status": Database["public"]['Enums']["connection_status"],"created_at": string,"encrypted_access_token": string | null,"id": string,"last_error": string | null,"linked_page_id": string | null,"platform": Database["public"]['Enums']["platform"],"profile_picture_url": string | null,"publishing_enabled": boolean,"scopes": (string)[],"token_expires_at": string | null,"updated_at": string,"username": string | null
+                    "account_id": string,"account_name": string,"audience_hours": Json | null,"audience_updated_at": string | null,"connected_by": string | null,"connection_status": Database["public"]['Enums']["connection_status"],"created_at": string,"encrypted_access_token": string | null,"id": string,"last_error": string | null,"linked_page_id": string | null,"platform": Database["public"]['Enums']["platform"],"profile_picture_url": string | null,"publishing_enabled": boolean,"scopes": (string)[],"token_expires_at": string | null,"updated_at": string,"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"account_name": string,"connected_by"?: string | null,"connection_status"?: Database["public"]['Enums']["connection_status"],"created_at"?: string,"encrypted_access_token"?: string | null,"id"?: string,"last_error"?: string | null,"linked_page_id"?: string | null,"platform": Database["public"]['Enums']["platform"],"profile_picture_url"?: string | null,"publishing_enabled"?: boolean,"scopes"?: (string)[],"token_expires_at"?: string | null,"updated_at"?: string,"username"?: string | null
+                    "account_id": string,"account_name": string,"audience_hours"?: Json | null,"audience_updated_at"?: string | null,"connected_by"?: string | null,"connection_status"?: Database["public"]['Enums']["connection_status"],"created_at"?: string,"encrypted_access_token"?: string | null,"id"?: string,"last_error"?: string | null,"linked_page_id"?: string | null,"platform": Database["public"]['Enums']["platform"],"profile_picture_url"?: string | null,"publishing_enabled"?: boolean,"scopes"?: (string)[],"token_expires_at"?: string | null,"updated_at"?: string,"username"?: string | null
                   }
                   Update: {
-                    "account_id"?: string,"account_name"?: string,"connected_by"?: string | null,"connection_status"?: Database["public"]['Enums']["connection_status"],"created_at"?: string,"encrypted_access_token"?: string | null,"id"?: string,"last_error"?: string | null,"linked_page_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"profile_picture_url"?: string | null,"publishing_enabled"?: boolean,"scopes"?: (string)[],"token_expires_at"?: string | null,"updated_at"?: string,"username"?: string | null
+                    "account_id"?: string,"account_name"?: string,"audience_hours"?: Json | null,"audience_updated_at"?: string | null,"connected_by"?: string | null,"connection_status"?: Database["public"]['Enums']["connection_status"],"created_at"?: string,"encrypted_access_token"?: string | null,"id"?: string,"last_error"?: string | null,"linked_page_id"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"profile_picture_url"?: string | null,"publishing_enabled"?: boolean,"scopes"?: (string)[],"token_expires_at"?: string | null,"updated_at"?: string,"username"?: string | null
                   }
                   Relationships: [
                     {

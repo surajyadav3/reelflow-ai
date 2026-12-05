@@ -13,6 +13,8 @@ export const META_SCOPES = [
   "pages_manage_posts",
   "instagram_basic",
   "instagram_content_publish",
+  // Optional: when followers are online, for best-time posting.
+  "instagram_manage_insights",
   "business_management",
 ];
 

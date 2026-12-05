@@ -5,6 +5,8 @@ import { updateSession } from "@/lib/supabase/proxy";
 const LOGIN_PATH = "/login";
 /** One-time link handler: must work before the visitor has a session. */
 const AUTH_CONFIRM_PATH = "/auth/confirm";
+/** Public pages (landing, privacy policy, terms): open to everyone, signed in or not. */
+const PUBLIC_PATHS = new Set(["/", "/privacy", "/terms"]);
 
 /**
  * Route protection. Every dashboard route requires a signed-in admin
@@ -15,7 +17,7 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isLogin = pathname === LOGIN_PATH;
   const config = getSupabasePublicConfig();
-  if (pathname === AUTH_CONFIRM_PATH) return NextResponse.next();
+  if (pathname === AUTH_CONFIRM_PATH || PUBLIC_PATHS.has(pathname)) return NextResponse.next();
 
   // Preview mode (no Supabase yet): open in development, locked in production.
   if (!config) {
@@ -26,10 +28,25 @@ export async function proxy(request: NextRequest) {
   const session = await updateSession(request, config);
   const { user } = session;
 
+  // Server Action calls (POST with a Next-Action header) expect an RSC payload.
+  // A plain proxy redirect makes the client throw "An unexpected response was
+  // received from the server" (e.g. clicking Sign out after the session
+  // expired). Let them through: every action re-checks with requireAdmin(),
+  // whose redirect() Next.js turns into a proper client-side navigation.
+  if (request.headers.has("next-action") && (!user || !isAdminEmail(user.email))) {
+    const response = session.response;
+    if (user) {
+      for (const cookie of request.cookies.getAll()) {
+        if (cookie.name.startsWith("sb-")) response.cookies.delete(cookie.name);
+      }
+    }
+    return response;
+  }
+
   if (!user) {
     if (isLogin) return session.response;
     const url = new URL(LOGIN_PATH, request.url);
-    if (pathname !== "/" && pathname !== "/dashboard") {
+    if (pathname !== "/dashboard") {
       url.searchParams.set("next", `${pathname}${search}`);
     }
     return redirectWithCookies(url, session.response);

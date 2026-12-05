@@ -64,6 +64,8 @@ const publishingSchema = z.object({
     .min(1, "The caption template can't be empty.")
     .max(2000, "Keep the template under 2,000 characters."),
   hashtags: z.string().max(1500),
+  captionGuidelines: z.string().trim().max(1000, "Keep brand notes under 1,000 characters."),
+  bestTime: z.boolean(),
   postSpacingMinutes: z.coerce
     .number({ error: "Enter the minutes between posts." })
     .int("Use whole minutes.")
@@ -80,6 +82,8 @@ export async function updatePublishingSettings(
     mode: formData.get("mode"),
     captionTemplate: formData.get("captionTemplate"),
     hashtags: formData.get("hashtags") ?? "",
+    captionGuidelines: formData.get("captionGuidelines") ?? "",
+    bestTime: formData.get("bestTime") === "on",
     postSpacingMinutes: formData.get("postSpacingMinutes"),
   });
   if (!parsed.success) {
@@ -96,6 +100,8 @@ export async function updatePublishingSettings(
       caption_template: parsed.data.captionTemplate,
       default_hashtags: hashtags,
       post_spacing_minutes: parsed.data.postSpacingMinutes,
+      caption_guidelines: parsed.data.captionGuidelines,
+      best_time_posting: parsed.data.bestTime,
     })
     .eq("id", true);
   if (error) return { ok: false, message: `Could not save: ${error.message}` };

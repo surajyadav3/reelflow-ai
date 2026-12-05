@@ -27,12 +27,20 @@ export type IgContainerStatus = "IN_PROGRESS" | "FINISHED" | "ERROR" | "EXPIRED"
 export async function igCreateContainer(
   graph: GraphClient,
   igUserId: string,
-  media: { kind: "video" | "image"; url: string; caption: string },
+  media: { kind: "video" | "image"; url: string; caption: string; coverOffsetMs?: number | null },
 ): Promise<string> {
   const params =
     media.kind === "image"
       ? { image_url: media.url, caption: media.caption }
-      : { media_type: "REELS", video_url: media.url, caption: media.caption, share_to_feed: true };
+      : {
+          media_type: "REELS",
+          video_url: media.url,
+          caption: media.caption,
+          // Appear in the main feed as well as the Reels tab.
+          share_to_feed: true,
+          // Cover frame (ms) picked by the AI; default is the first frame.
+          thumb_offset: media.coverOffsetMs ?? undefined,
+        };
   const res = await graph.post<{ id: string }>(`/${igUserId}/media`, params);
   return res.id;
 }

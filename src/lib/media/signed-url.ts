@@ -8,6 +8,9 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 const VERSION = "m1";
 export const MEDIA_LINK_TTL_SECONDS = 6 * 60 * 60; // Meta may fetch Reels well after the request
 
+/** "ig-photo": serve the photo converted to an Instagram-ready JPEG (see lib/media/instagram-photo.ts). */
+export type MediaVariant = "ig-photo";
+
 function keyFrom(secret: string): Buffer {
   return createHash("sha256").update(`reelflow-media-link:${secret}`).digest();
 }
@@ -15,10 +18,10 @@ function keyFrom(secret: string): Buffer {
 export function signMediaToken(
   driveFileId: string,
   secret: string,
-  { ttlSeconds = MEDIA_LINK_TTL_SECONDS, now = Date.now() } = {},
+  { ttlSeconds = MEDIA_LINK_TTL_SECONDS, now = Date.now(), variant }: { ttlSeconds?: number; now?: number; variant?: MediaVariant } = {},
 ): string {
   const payload = Buffer.from(
-    JSON.stringify({ v: VERSION, f: driveFileId, e: Math.floor(now / 1000) + ttlSeconds }),
+    JSON.stringify({ v: VERSION, f: driveFileId, e: Math.floor(now / 1000) + ttlSeconds, ...(variant ? { x: variant } : {}) }),
   ).toString("base64url");
   const sig = createHmac("sha256", keyFrom(secret)).update(payload).digest("base64url");
   return `${payload}.${sig}`;
@@ -28,7 +31,7 @@ export function verifyMediaToken(
   token: string,
   secret: string,
   now = Date.now(),
-): { driveFileId: string } | null {
+): { driveFileId: string; variant?: MediaVariant } | null {
   const [payload, sig] = token.split(".");
   if (!payload || !sig) return null;
   const expected = createHmac("sha256", keyFrom(secret)).update(payload).digest();
@@ -38,7 +41,8 @@ export function verifyMediaToken(
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     if (data.v !== VERSION || typeof data.f !== "string" || typeof data.e !== "number") return null;
     if (data.e * 1000 < now) return null;
-    return { driveFileId: data.f };
+    if (data.x !== undefined && data.x !== "ig-photo") return null;
+    return data.x ? { driveFileId: data.f, variant: data.x } : { driveFileId: data.f };
   } catch {
     return null;
   }
