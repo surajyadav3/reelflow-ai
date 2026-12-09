@@ -8,6 +8,8 @@ import { refreshReelMetadata, runChangesSync, runFullScan } from "@/services/dri
 import { DeferJob, PermanentJobError } from "@/services/jobs/errors";
 import { GeminiError } from "@/lib/ai/gemini";
 import { CaptionUnavailable, fallBackToTemplate, generateCaptionsForReel } from "@/services/content/generate";
+import { refreshPostMetrics } from "@/services/analytics";
+import { syncCatalog } from "@/services/catalog/sync";
 import { refreshAudienceHours } from "@/services/meta/insights";
 import { planNewReels } from "@/services/publishing/queue";
 import { runPublication } from "@/services/publishing/publish";
@@ -57,8 +59,7 @@ async function withDriveErrors<T>(ctx: JobContext, run: () => Promise<T>): Promi
 }
 
 /**
- * Every background job type. Later phases add product.identify,
- * content.generate, analytics.refresh…
+ * Every background job type.
  */
 export const JOBS = {
   /** Incremental Drive sync from the changes feed; scheduled every tick. */
@@ -146,6 +147,32 @@ export const JOBS = {
     timeoutMs: 30_000,
     handler: async (_payload, ctx) => {
       await refreshAudienceHours(ctx.supabase, ctx.signal);
+    },
+  }),
+
+  /** Read a store’s public product catalogue, a few pages per job (daily + "Sync now"). */
+  "catalog.sync": defineJob({
+    schema: z.object({
+      websiteId: z.uuid(),
+      page: z.number().int().min(1).max(1000).default(1),
+      startedAt: z.iso.datetime({ offset: true }),
+    }),
+    timeoutMs: 45_000,
+    handler: async (payload, ctx) => {
+      await syncCatalog(ctx.supabase, payload, {
+        signal: ctx.signal,
+        deadline: ctx.deadline,
+        final: ctx.job.attempts >= ctx.job.max_attempts,
+      });
+    },
+  }),
+
+  /** Views, reach, likes… for published posts (each post at most every 12 h). */
+  "analytics.refresh": defineJob({
+    schema: z.object({ requestedBy: z.email().optional() }),
+    timeoutMs: 40_000,
+    handler: async (_payload, ctx) => {
+      await refreshPostMetrics(ctx.supabase, { signal: ctx.signal, deadline: ctx.deadline });
     },
   }),
 

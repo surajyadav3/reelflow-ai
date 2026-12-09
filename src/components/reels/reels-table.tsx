@@ -1,4 +1,7 @@
-import { CircleCheck, CircleX, Clock, ExternalLink, FolderX, Inbox, LoaderCircle, Image as ImageIcon } from "lucide-react";
+import { CircleCheck, CircleX, Clock, ExternalLink, FolderX, Inbox, LoaderCircle, Image as ImageIcon, ShoppingBag } from "lucide-react";
+import Link from "next/link";
+import { COLLECTION_DOT } from "@/components/reels/library-colors";
+import { ReelDetailsDialog } from "@/components/reels/reel-details-dialog";
 import { Eligibility } from "@/components/reels/eligibility";
 import { PublishControls } from "@/components/reels/publish-controls";
 import { ReelThumbnail } from "@/components/reels/reel-thumbnail";
@@ -11,7 +14,7 @@ import { driveFileUrl } from "@/lib/drive/folder-id";
 import type { DataMode } from "@/lib/env";
 import { formatRelative } from "@/lib/time";
 import { cn, formatBytes, formatCount, formatDuration } from "@/lib/utils";
-import type { ReelPublication, ReelRow } from "@/types/reels";
+import type { CollectionSummary, ReelPublication, ReelRow } from "@/types/reels";
 
 const PUB_LABEL = {
   draft: { label: "Awaiting approval", icon: Clock, tone: "text-indigo-700" },
@@ -81,8 +84,15 @@ export function ReelsTable({
   mode,
   now,
   hasFolder,
+  collections = [],
+  allTags = [],
+  filtered = false,
 }: {
   reels: ReelRow[];
+  collections?: CollectionSummary[];
+  allTags?: string[];
+  /** Library filters are applied (changes the empty state and counts). */
+  filtered?: boolean;
   total: number;
   limit: number;
   mode: DataMode;
@@ -99,7 +109,7 @@ export function ReelsTable({
           <CardDescription>
             {total === 0
               ? "Newest first"
-              : `${formatCount(total)} Reel${total === 1 ? "" : "s"}${attention > 0 ? ` · ${attention} need attention` : ""}${total > limit ? ` · showing the latest ${limit}` : ""}`}
+              : `${formatCount(total)} ${filtered ? "matching " : ""}file${total === 1 ? "" : "s"}${attention > 0 ? ` · ${attention} need attention` : ""}${total > limit ? ` · showing the latest ${limit}` : ""}`}
           </CardDescription>
         </div>
       </CardHeader>
@@ -108,9 +118,11 @@ export function ReelsTable({
           <div className="px-5 pb-5">
             <EmptyState
               icon={Inbox}
-              title={hasFolder ? "Nothing in the folder yet" : "No Reels yet"}
+              title={filtered ? "No files match these filters" : hasFolder ? "Nothing in the folder yet" : "No Reels yet"}
               description={
-                hasFolder
+                filtered
+                  ? "Clear the filters to see everything."
+                  : hasFolder
                   ? "Add a video or photo to the watched Drive folder — it appears here within a minute."
                   : "Connect Google Drive and choose your Reels folder above."
               }
@@ -175,6 +187,44 @@ export function ReelsTable({
                                 “{reel.caption.hook}”
                               </p>
                             ) : null}
+                            {reel.product ? (
+                              <a href={reel.product.url} target="_blank" rel="noreferrer" className="mt-1 flex max-w-full items-center gap-1 text-[11px] text-slate-600 hover:text-indigo-600">
+                                <ShoppingBag className="size-3 shrink-0" aria-label="Product" />
+                                <span className="truncate">{reel.product.name}</span>
+                              </a>
+                            ) : null}
+                            {reel.tags.length || reel.collectionIds.length ? (
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                {collections
+                                  .filter((c) => reel.collectionIds.includes(c.id))
+                                  .map((c) => (
+                                    <Link key={c.id} href={`/reels?collection=${c.id}`} className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-1.5 text-[11px] text-slate-600 hover:border-indigo-300">
+                                      <span className={cn("size-1.5 rounded-full", COLLECTION_DOT[c.color])} aria-hidden="true" />
+                                      {c.name}
+                                    </Link>
+                                  ))}
+                                {reel.tags.map((t) => (
+                                  <Link key={t} href={`/reels?tag=${encodeURIComponent(t)}`} className="rounded-full bg-slate-100 px-1.5 text-[11px] text-slate-600 hover:bg-indigo-50 hover:text-indigo-700">
+                                    #{t}
+                                  </Link>
+                                ))}
+                              </div>
+                            ) : null}
+                            {reel.notes ? (
+                              <p className="mt-1 line-clamp-1 text-[11px] text-slate-500" title={reel.notes}>
+                                📝 {reel.notes}
+                              </p>
+                            ) : null}
+                            <ReelDetailsDialog
+                              reelId={reel.id}
+                              fileName={reel.fileName}
+                              tags={reel.tags}
+                              notes={reel.notes}
+                              collectionIds={reel.collectionIds}
+                              collections={collections}
+                              allTags={allTags}
+                              mode={mode}
+                            />
                             {reel.removedFromDrive ? (
                               <Badge tone="neutral" className="mt-1">
                                 <FolderX />

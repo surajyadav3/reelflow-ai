@@ -4,6 +4,7 @@ import { buildCaptionRequest, CAPTION_SCHEMA, CAPTION_SYSTEM, finaliseCaptions }
 import { GeminiClient, GeminiError, type GeminiPart } from "@/lib/ai/gemini";
 import { getGeminiConfig } from "@/lib/env";
 import { logActivity } from "@/services/activity";
+import { productForCaption } from "@/services/catalog/matching";
 import { getDriveClient } from "@/services/drive/connection";
 import type { Database } from "@/types/database";
 
@@ -46,6 +47,11 @@ export async function generateCaptionsForReel(
   if (!reel || reel.drive_removed_at) throw new CaptionUnavailable("The file is no longer in the Drive folder");
 
   const { data: settings } = await supabase.from("app_settings").select("caption_guidelines, default_hashtags").single();
+  // Product from the store catalogue (linked, or clearly named in the file name). Best effort.
+  const product = await productForCaption(supabase, reel).catch((err) => {
+    console.error("[content] product lookup failed", err);
+    return null;
+  });
   const { client: drive } = await getDriveClient(supabase, signal);
   const gemini = new GeminiClient(config.apiKey, signal);
 
@@ -91,6 +97,7 @@ export async function generateCaptionsForReel(
             durationMs: reel.duration_ms,
             guidelines: settings?.caption_guidelines ?? "",
             source,
+            product,
           }),
         },
       ],
@@ -108,6 +115,7 @@ export async function generateCaptionsForReel(
 
     const result = finaliseCaptions(raw, {
       defaultHashtags: settings?.default_hashtags ?? [],
+      productUrl: product?.url ?? null,
       durationMs: reel.duration_ms,
     });
 
@@ -129,6 +137,7 @@ export async function generateCaptionsForReel(
       hashtags: result.hashtags,
       summary: result.summary,
       is_product: result.isProduct,
+      product_url: result.isProduct ? (product?.url ?? null) : null,
       cover_offset_ms: kind === "video" && source === "full" ? result.coverOffsetMs : null,
       tone: result.isProduct ? "shop" : "engagement",
       model,

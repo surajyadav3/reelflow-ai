@@ -7,32 +7,50 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { sampleReelsLibrary } from "@/mocks/reels";
 import { driveSettingsSchema } from "@/services/drive/connection";
-import type { DriveSource, ReelsLibraryData } from "@/types/reels";
+import { likePattern } from "@/services/catalog/websites";
+import type { CollectionSummary, DriveSource, LibraryFilters, ReelsLibraryData } from "@/types/reels";
 
 const LIMIT = 200;
 
-export async function getReelsLibrary(): Promise<ReelsLibraryData> {
-  if (getDataMode() === "preview") return sampleReelsLibrary;
+export const NO_FILTERS: LibraryFilters = { q: "", tag: null, collection: null, status: null, kind: null };
+
+export async function getReelsLibrary(filters: LibraryFilters = NO_FILTERS): Promise<ReelsLibraryData> {
+  if (getDataMode() === "preview") return { ...sampleReelsLibrary, filters };
   await requireAdmin();
 
   // User-scoped client: RLS applies, and token columns aren't selectable.
   const supabase = await createClient();
-  const [reelsRes, connectionRes, drive] = await Promise.all([
-    supabase
-      .from("reels")
-      .select(
-        "id, drive_file_id, file_name, mime_type, media_kind, size_bytes, duration_ms, width, height, status, status_detail, validation, drive_removed_at, created_at, publications(id, platform, status, scheduled_at, permalink, last_error), generated_content(hook, summary, is_selected)",
-        { count: "exact" },
-      )
-      .order("created_at", { ascending: false })
-      .limit(LIMIT),
+  // Filtering by collection needs an inner join on the membership table.
+  const membership = filters.collection ? "collection_reels!inner(collection_id)" : "collection_reels(collection_id)";
+  let reelsQuery = supabase
+    .from("reels")
+    .select(
+      `id, drive_file_id, file_name, mime_type, media_kind, size_bytes, duration_ms, width, height, status, status_detail, validation, drive_removed_at, created_at, tags, notes, publications(id, platform, status, scheduled_at, permalink, last_error), generated_content(hook, summary, is_selected), products(product_name, product_url), ${membership}`,
+      { count: "exact" },
+    )
+    .order("created_at", { ascending: false })
+    .limit(LIMIT);
+  if (filters.q) {
+    const p = likePattern(filters.q).replace(/[,()"]/g, " ");
+    reelsQuery = reelsQuery.or(`file_name.ilike."${p}",notes.ilike."${p}"`);
+  }
+  if (filters.tag) reelsQuery = reelsQuery.contains("tags", [filters.tag]);
+  if (filters.collection) reelsQuery = reelsQuery.eq("collection_reels.collection_id", filters.collection);
+  if (filters.status) reelsQuery = reelsQuery.eq("status", filters.status);
+  if (filters.kind) reelsQuery = reelsQuery.eq("media_kind", filters.kind);
+
+  const [reelsRes, connectionRes, drive, collectionsRes, tagsRes] = await Promise.all([
+    reelsQuery,
     supabase
       .from("integration_connections")
       .select("account_email, settings, connection_status, last_synced_at, last_error")
       .eq("provider", "google_drive")
       .maybeSingle(),
     Promise.resolve(getIntegrationStatus("google_drive")),
+    supabase.from("collections").select("id, name, color, collection_reels(reel_id)").order("name"),
+    supabase.from("reels").select("tags").filter("tags", "neq", "{}").limit(2000),
   ]);
+  if (collectionsRes.error) throw new Error(`Could not load collections: ${collectionsRes.error.message}`);
   if (reelsRes.error) throw new Error(`Could not load Reels: ${reelsRes.error.message}`);
   if (connectionRes.error) throw new Error(`Could not load Drive status: ${connectionRes.error.message}`);
 
@@ -69,6 +87,16 @@ export async function getReelsLibrary(): Promise<ReelsLibraryData> {
     drive: source,
     total: reelsRes.count ?? reelsRes.data.length,
     limit: LIMIT,
+    filters,
+    collections: collectionsRes.data.map(
+      (c): CollectionSummary => ({
+        id: c.id,
+        name: c.name,
+        color: c.color as CollectionSummary["color"],
+        count: c.collection_reels.length,
+      }),
+    ),
+    allTags: [...new Set((tagsRes.data ?? []).flatMap((r) => r.tags))].sort(),
     now: Date.now(),
     reels: reelsRes.data.map((r) => ({
       id: r.id,
@@ -99,6 +127,10 @@ export async function getReelsLibrary(): Promise<ReelsLibraryData> {
       validation: (r.validation as ReelValidation | null) ?? null,
       removedFromDrive: !!r.drive_removed_at,
       detectedAt: r.created_at,
+      tags: r.tags,
+      notes: r.notes,
+      collectionIds: r.collection_reels.map((c) => c.collection_id),
+      product: r.products ? { name: r.products.product_name, url: r.products.product_url } : null,
     })),
   };
 }

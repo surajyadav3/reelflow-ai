@@ -212,11 +212,14 @@ export async function planNewReels(supabase: Db, { now = new Date(), limit = 10 
   return { planned };
 }
 
-/** Approve drafts: schedule them in the next free slot. */
-export async function approveReel(supabase: Db, reelId: string, userId: string, now = new Date()) {
-  const settings = await getPublishingSettings(supabase);
-  const { hours: peaks } = await getPeakHours(supabase, settings, now);
-  const at = slotAfter(await lastSlot(supabase), settings, peaks, now);
+/** Approve drafts: schedule them in the next free slot, or at `at` when given (calendar). */
+export async function approveReel(supabase: Db, reelId: string, userId: string, now = new Date(), requestedAt?: Date) {
+  let at = requestedAt;
+  if (!at) {
+    const settings = await getPublishingSettings(supabase);
+    const { hours: peaks } = await getPeakHours(supabase, settings, now);
+    at = slotAfter(await lastSlot(supabase), settings, peaks, now);
+  }
   const { data, error } = await supabase
     .from("publications")
     .update({ status: "scheduled", scheduled_at: at.toISOString(), created_by: userId })
@@ -261,6 +264,55 @@ export async function publishReelNow(supabase: Db, reelId: string, now = new Dat
     if (!moved?.length) await enqueuePublish(p.id, now);
   }
   return data.length;
+}
+
+/** Move one scheduled post to another time (calendar drag or edit). */
+export async function reschedulePublication(supabase: Db, publicationId: string, at: Date) {
+  const { data, error } = await supabase
+    .from("publications")
+    .update({ scheduled_at: at.toISOString() })
+    .eq("id", publicationId)
+    .eq("status", "scheduled")
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(`Could not reschedule: ${error.message}`);
+  if (!data) return false;
+  const { data: moved } = await supabase
+    .from("jobs")
+    .update({ run_at: at.toISOString() })
+    .eq("dedupe_key", jobKey(publicationId))
+    .eq("status", "queued")
+    .select("id");
+  if (!moved?.length) await enqueuePublish(publicationId, at);
+  return true;
+}
+
+/**
+ * Cancel one post (one account). When nothing else is left for the file, it
+ * is marked rejected so the planner doesn’t schedule it again.
+ */
+export async function cancelPublication(supabase: Db, publicationId: string) {
+  const { data, error } = await supabase
+    .from("publications")
+    .update({ status: "cancelled" })
+    .eq("id", publicationId)
+    .in("status", ["draft", "scheduled", "failed"])
+    .select("id, reel_id")
+    .maybeSingle();
+  if (error) throw new Error(`Could not cancel: ${error.message}`);
+  if (!data) return false;
+  await dropQueuedJobs(supabase, [data.id]);
+  const { count } = await supabase
+    .from("publications")
+    .select("id", { count: "exact", head: true })
+    .eq("reel_id", data.reel_id)
+    .neq("status", "cancelled");
+  if ((count ?? 0) === 0) {
+    await supabase.from("reels").update({ status: "rejected", status_detail: "Cancelled from the calendar" }).eq("id", data.reel_id);
+  } else {
+    await syncReelStatus(supabase, data.reel_id);
+  }
+  return true;
 }
 
 /** Try a failed post again from the start. */

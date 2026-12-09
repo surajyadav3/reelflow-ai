@@ -44,6 +44,7 @@ export function buildCaptionRequest({
   durationMs,
   guidelines,
   source,
+  product,
 }: {
   fileName: string;
   kind: "video" | "image";
@@ -51,6 +52,8 @@ export function buildCaptionRequest({
   guidelines: string;
   /** "full" when the AI sees the media itself; "thumbnail" for a still from a large video. */
   source: "full" | "thumbnail";
+  /** Product this file was linked to in ReelFlow (from the store's own catalogue). */
+  product?: { name: string; store: string } | null;
 }): string {
   const lines = [
     kind === "video"
@@ -58,6 +61,9 @@ export function buildCaptionRequest({
       : "This is a photo for an Instagram and Facebook feed post.",
     source === "thumbnail" ? "You are only seeing one still frame from the video; write captions that fit it, and set cover_time_seconds to null." : "",
     `File name (hint only): ${fileName}`,
+    product
+      ? `The product in this media is "${product.name}" from ${product.store}. You may name it exactly like that; treat it as the product focus (is_product = true) unless it clearly isn't shown. Don't add prices, links or claims about it.`
+      : "",
     guidelines.trim() ? `Brand notes from the account owner (follow these):\n${guidelines.trim()}` : "",
     "Write the captions now.",
   ];
@@ -99,7 +105,16 @@ const stripHashtags = (text: string) =>
 /** Validate Gemini's JSON and turn it into the captions that get posted. */
 export function finaliseCaptions(
   raw: unknown,
-  { defaultHashtags, durationMs }: { defaultHashtags: string[]; durationMs: number | null },
+  {
+    defaultHashtags,
+    durationMs,
+    productUrl = null,
+  }: {
+    defaultHashtags: string[];
+    durationMs: number | null;
+    /** Real product page; links are clickable on Facebook only, so it's added there. */
+    productUrl?: string | null;
+  },
 ): CaptionResult {
   const r = resultSchema.parse(raw);
   // AI tags first (most relevant), then the brand's own tags.
@@ -127,7 +142,13 @@ export function finaliseCaptions(
     hashtags,
     instagramCaption: withTags(stripHashtags(r.instagram_caption), hashtags, INSTAGRAM_CAPTION_MAX),
     // Facebook: fewer hashtags read better.
-    facebookCaption: withTags(stripHashtags(r.facebook_caption), hashtags.slice(0, 3), 5000),
+    facebookCaption: withTags(
+      productUrl && r.is_product
+        ? `${stripHashtags(r.facebook_caption)}\n\n🛒 ${productUrl}`
+        : stripHashtags(r.facebook_caption),
+      hashtags.slice(0, 3),
+      5000,
+    ),
     coverOffsetMs: cover,
   };
 }

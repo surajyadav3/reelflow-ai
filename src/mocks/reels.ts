@@ -11,8 +11,11 @@ import type { ReelRow, ReelsLibraryData } from "@/types/reels";
 const NOW = Date.parse("2026-12-02T09:00:00Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
-type Sample = Omit<ReelRow, "id" | "validation" | "removedFromDrive" | "statusDetail" | "mediaKind" | "publications" | "caption"> &
-  Partial<Pick<ReelRow, "removedFromDrive" | "statusDetail">>;
+type Sample = Omit<
+  ReelRow,
+  "id" | "validation" | "removedFromDrive" | "statusDetail" | "mediaKind" | "publications" | "caption" | "tags" | "notes" | "collectionIds" | "product"
+> &
+  Partial<Pick<ReelRow, "removedFromDrive" | "statusDetail" | "tags">>;
 
 const SAMPLES: Sample[] = [
   { driveFileId: "sample-01", fileName: "wireless-earbuds-unboxing.mp4", mimeType: "video/mp4", sizeBytes: 38_400_000, durationMs: 28_000, width: 1080, height: 1920, status: "awaiting_approval", detectedAt: ago(12) },
@@ -43,10 +46,17 @@ export const sampleReelsLibrary: ReelsLibraryData = {
     mediaKind: "video" as const,
     publications: [],
     caption: null,
+    tags: [],
+    notes: null,
+    collectionIds: [],
+    product: null,
     ...s,
     validation: validateReel(s, new Date(NOW)),
   })),
   total: SAMPLES.length,
   limit: 200,
+  collections: [],
+  allTags: [],
+  filters: { q: "", tag: null, collection: null, status: null, kind: null },
   now: NOW,
 };

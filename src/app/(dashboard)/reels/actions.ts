@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { parseFolderId } from "@/lib/drive/folder-id";
+import { isCollectionColor, normaliseTags } from "@/lib/library/tags";
 import { DriveApiError, FOLDER_MIME } from "@/lib/google/drive";
 import { revokeToken } from "@/lib/google/oauth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -167,4 +168,58 @@ export async function publishNowAction(id: string): Promise<ActionResult> {
   return moved
     ? { ok: true, message: "Posting on the next tick (≤ 1 min)." }
     : { ok: false, message: "Nothing is scheduled for this item." };
+}
+
+// ── Content library ──────────────────────────────────────────────────────────
+
+export async function createCollection(name: string, color: string): Promise<ActionResult> {
+  await requireAdmin();
+  const clean = String(name ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!clean) return { ok: false, message: "Give the collection a name." };
+  if (!isCollectionColor(color)) return { ok: false, message: "Unknown colour." };
+  const { error } = await createAdminClient().from("collections").insert({ name: clean, color });
+  if (error) {
+    if (error.code === "23505") return { ok: false, message: "A collection with that name already exists." };
+    console.error("[library] create collection", error.message);
+    return { ok: false, message: "Could not create the collection." };
+  }
+  refresh();
+  return { ok: true, message: `Collection “${clean}” created.` };
+}
+
+export async function deleteCollection(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!reelId(id)) return { ok: false, message: "Unknown collection." };
+  const { error } = await createAdminClient().from("collections").delete().eq("id", id);
+  if (error) return { ok: false, message: "Could not delete the collection." };
+  refresh();
+  return { ok: true, message: "Collection deleted. The files themselves are untouched." };
+}
+
+/** Tags, notes and collections for one file (organising only — never posted). */
+export async function updateReelDetails(
+  id: string,
+  details: { tags: string; notes: string; collectionIds: string[] },
+): Promise<ActionResult> {
+  await requireAdmin();
+  if (!reelId(id)) return { ok: false, message: "Unknown item." };
+  const tags = normaliseTags(String(details?.tags ?? ""));
+  const notes = String(details?.notes ?? "").trim().slice(0, 2000) || null;
+  const collectionIds = [...new Set(Array.isArray(details?.collectionIds) ? details.collectionIds : [])].filter(reelId).slice(0, 50);
+
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("reels").update({ tags, notes }).eq("id", id);
+  if (error) return { ok: false, message: "Could not save." };
+
+  const { data: current } = await supabase.from("collection_reels").select("collection_id").eq("reel_id", id);
+  const have = new Set((current ?? []).map((c) => c.collection_id));
+  const remove = [...have].filter((c) => !collectionIds.includes(c));
+  const add = collectionIds.filter((c) => !have.has(c));
+  if (remove.length) await supabase.from("collection_reels").delete().eq("reel_id", id).in("collection_id", remove);
+  if (add.length) {
+    const { error: addError } = await supabase.from("collection_reels").insert(add.map((collection_id) => ({ collection_id, reel_id: id })));
+    if (addError) return { ok: false, message: "Saved tags and notes, but a collection no longer exists." };
+  }
+  refresh();
+  return { ok: true, message: "Saved." };
 }

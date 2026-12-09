@@ -29,6 +29,26 @@ export type ReelRow = {
   validation: ReelValidation | null;
   removedFromDrive: boolean;
   detectedAt: string;
+  /** Content library (organising only — never posted). */
+  tags: string[];
+  notes: string | null;
+  collectionIds: string[];
+  product: { name: string; url: string } | null;
+};
+
+export type CollectionSummary = {
+  id: string;
+  name: string;
+  color: "slate" | "indigo" | "emerald" | "amber" | "rose" | "sky" | "violet";
+  count: number;
+};
+
+export type LibraryFilters = {
+  q: string;
+  tag: string | null;
+  collection: string | null;
+  status: ReelStatus | null;
+  kind: "video" | "image" | null;
 };
 
 export type DriveSource =
@@ -51,6 +71,10 @@ export type ReelsLibraryData = {
   /** All Reels, including any beyond the displayed page. */
   total: number;
   limit: number;
+  collections: CollectionSummary[];
+  /** Every tag in use, for the filter and suggestions. */
+  allTags: string[];
+  filters: LibraryFilters;
   /** Reference time for relative labels (fixed for sample data). */
   now: number;
 };

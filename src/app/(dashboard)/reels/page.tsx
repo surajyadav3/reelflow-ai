@@ -2,7 +2,9 @@ import { CircleCheck, Info, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CollectionsBar } from "@/components/reels/collections-bar";
 import { DriveSourceCard } from "@/components/reels/drive-source-card";
+import { LibraryFilters } from "@/components/reels/library-filters";
 import { ReelsTable } from "@/components/reels/reels-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { SampleDataBadge } from "@/components/shared/sample-data-badge";
@@ -11,6 +13,8 @@ import { MODULES } from "@/config/navigation";
 import { getDataMode } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { getReelsLibrary } from "@/services/reels";
+import { REEL_STATUSES, type ReelStatus } from "@/types/domain";
+import type { LibraryFilters as Filters } from "@/types/reels";
 
 export const metadata: Metadata = { title: MODULES.reels.title };
 
@@ -48,16 +52,41 @@ async function DriveNotice({ searchParams }: PageProps<"/reels">) {
   );
 }
 
-async function ReelsLibraryContent() {
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseFilters(sp: Record<string, string | string[] | undefined>): Filters {
+  const status = one(sp.status);
+  const kind = one(sp.kind);
+  const collection = one(sp.collection);
+  return {
+    q: one(sp.q).slice(0, 100),
+    tag: one(sp.tag).toLowerCase().slice(0, 40) || null,
+    collection: UUID.test(collection) ? collection : null,
+    status: (REEL_STATUSES as readonly string[]).includes(status) ? (status as ReelStatus) : null,
+    kind: kind === "video" || kind === "image" ? kind : null,
+  };
+}
+
+async function ReelsLibraryContent({ searchParams }: PageProps<"/reels">) {
   await connection(); // request-time: relative times and live data
-  const data = await getReelsLibrary();
+  const filters = parseFilters(await searchParams);
+  const data = await getReelsLibrary(filters);
+  const filtered = !!(filters.q || filters.tag || filters.collection || filters.status || filters.kind);
   const { now } = data;
   const hasFolder = data.drive.kind === "connected" && !!data.drive.folder;
 
   return (
     <div className="flex flex-col gap-6">
       <DriveSourceCard drive={data.drive} mode={data.mode} now={now} />
+      <div className="flex flex-col gap-3">
+        <LibraryFilters filters={data.filters} collections={data.collections} allTags={data.allTags} />
+        <CollectionsBar collections={data.collections} activeId={data.filters.collection} mode={data.mode} />
+      </div>
       <ReelsTable
+        collections={data.collections}
+        allTags={data.allTags}
+        filtered={filtered}
         reels={data.reels}
         total={data.total}
         limit={data.limit}
@@ -90,7 +119,7 @@ export default function ReelsPage(props: PageProps<"/reels">) {
           </div>
         }
       >
-        <ReelsLibraryContent />
+        <ReelsLibraryContent {...props} />
       </Suspense>
     </div>
   );

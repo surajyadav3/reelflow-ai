@@ -65,6 +65,46 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"collection_reels": {
+                  Row: {
+                    "added_at": string,"collection_id": string,"reel_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"collection_id": string,"reel_id": string
+                  }
+                  Update: {
+                    "added_at"?: string,"collection_id"?: string,"reel_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "collection_reels_collection_id_fkey"
+      columns: ["collection_id"]
+isOneToOne: false
+      referencedRelation: "collections"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "collection_reels_reel_id_fkey"
+      columns: ["reel_id"]
+isOneToOne: false
+      referencedRelation: "reels"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"collections": {
+                  Row: {
+                    "color": string,"created_at": string,"id": string,"name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color"?: string,"created_at"?: string,"id"?: string,"name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "color"?: string,"created_at"?: string,"id"?: string,"name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"generated_content": {
                   Row: {
                     "cover_offset_ms": number | null,"created_at": string,"cta": string | null,"facebook_caption": string | null,"hashtags": (string)[],"hook": string | null,"id": string,"instagram_caption": string | null,"is_product": boolean | null,"is_selected": boolean,"model": string | null,"product_url": string | null,"reel_id": string,"summary": string | null,"tone": string | null,"version": number
@@ -167,28 +207,28 @@ isOneToOne: false
                   ]
                 },"product_websites": {
                   Row: {
-                    "base_url": string,"created_at": string,"extraction_config": NonNullable<Json>,"extraction_method": Database["public"]['Enums']["extraction_method"],"id": string,"is_active": boolean,"last_checked_at": string | null,"last_error": string | null,"last_success_at": string | null,"name": string,"updated_at": string
+                    "base_url": string,"created_at": string,"extraction_config": NonNullable<Json>,"extraction_method": Database["public"]['Enums']["extraction_method"],"id": string,"is_active": boolean,"last_checked_at": string | null,"last_error": string | null,"last_success_at": string | null,"name": string,"product_count": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "base_url": string,"created_at"?: string,"extraction_config"?: NonNullable<Json>,"extraction_method"?: Database["public"]['Enums']["extraction_method"],"id"?: string,"is_active"?: boolean,"last_checked_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"name": string,"updated_at"?: string
+                    "base_url": string,"created_at"?: string,"extraction_config"?: NonNullable<Json>,"extraction_method"?: Database["public"]['Enums']["extraction_method"],"id"?: string,"is_active"?: boolean,"last_checked_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"name": string,"product_count"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "base_url"?: string,"created_at"?: string,"extraction_config"?: NonNullable<Json>,"extraction_method"?: Database["public"]['Enums']["extraction_method"],"id"?: string,"is_active"?: boolean,"last_checked_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"name"?: string,"updated_at"?: string
+                    "base_url"?: string,"created_at"?: string,"extraction_config"?: NonNullable<Json>,"extraction_method"?: Database["public"]['Enums']["extraction_method"],"id"?: string,"is_active"?: boolean,"last_checked_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"name"?: string,"product_count"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"products": {
                   Row: {
-                    "brand": string | null,"category": string | null,"created_at": string,"currency": string | null,"description": string | null,"external_id": string | null,"extracted_at": string,"id": string,"image_url": string | null,"price": number | null,"product_name": string,"product_url": string,"updated_at": string,"website_id": string
+                    "available": boolean | null,"brand": string | null,"category": string | null,"created_at": string,"currency": string | null,"description": string | null,"external_id": string | null,"extracted_at": string,"id": string,"image_url": string | null,"price": number | null,"product_name": string,"product_url": string,"removed_at": string | null,"updated_at": string,"website_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand"?: string | null,"category"?: string | null,"created_at"?: string,"currency"?: string | null,"description"?: string | null,"external_id"?: string | null,"extracted_at"?: string,"id"?: string,"image_url"?: string | null,"price"?: number | null,"product_name": string,"product_url": string,"updated_at"?: string,"website_id": string
+                    "available"?: boolean | null,"brand"?: string | null,"category"?: string | null,"created_at"?: string,"currency"?: string | null,"description"?: string | null,"external_id"?: string | null,"extracted_at"?: string,"id"?: string,"image_url"?: string | null,"price"?: number | null,"product_name": string,"product_url": string,"removed_at"?: string | null,"updated_at"?: string,"website_id": string
                   }
                   Update: {
-                    "brand"?: string | null,"category"?: string | null,"created_at"?: string,"currency"?: string | null,"description"?: string | null,"external_id"?: string | null,"extracted_at"?: string,"id"?: string,"image_url"?: string | null,"price"?: number | null,"product_name"?: string,"product_url"?: string,"updated_at"?: string,"website_id"?: string
+                    "available"?: boolean | null,"brand"?: string | null,"category"?: string | null,"created_at"?: string,"currency"?: string | null,"description"?: string | null,"external_id"?: string | null,"extracted_at"?: string,"id"?: string,"image_url"?: string | null,"price"?: number | null,"product_name"?: string,"product_url"?: string,"removed_at"?: string | null,"updated_at"?: string,"website_id"?: string
                   }
                   Relationships: [
                     {
@@ -201,14 +241,14 @@ isOneToOne: false
                   ]
                 },"publications": {
                   Row: {
-                    "attempts": number,"caption": string | null,"created_at": string,"created_by": string | null,"id": string,"last_error": string | null,"max_attempts": number,"media_id": string | null,"next_attempt_at": string | null,"permalink": string | null,"platform": Database["public"]['Enums']["platform"],"published_at": string | null,"reel_id": string,"remote_container_id": string | null,"scheduled_at": string | null,"social_account_id": string,"status": Database["public"]['Enums']["publication_status"],"updated_at": string
+                    "attempts": number,"caption": string | null,"created_at": string,"created_by": string | null,"id": string,"insights_refreshed_at": string | null,"last_error": string | null,"max_attempts": number,"media_id": string | null,"next_attempt_at": string | null,"permalink": string | null,"platform": Database["public"]['Enums']["platform"],"published_at": string | null,"reel_id": string,"remote_container_id": string | null,"scheduled_at": string | null,"social_account_id": string,"status": Database["public"]['Enums']["publication_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"max_attempts"?: number,"media_id"?: string | null,"next_attempt_at"?: string | null,"permalink"?: string | null,"platform": Database["public"]['Enums']["platform"],"published_at"?: string | null,"reel_id": string,"remote_container_id"?: string | null,"scheduled_at"?: string | null,"social_account_id": string,"status"?: Database["public"]['Enums']["publication_status"],"updated_at"?: string
+                    "attempts"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"insights_refreshed_at"?: string | null,"last_error"?: string | null,"max_attempts"?: number,"media_id"?: string | null,"next_attempt_at"?: string | null,"permalink"?: string | null,"platform": Database["public"]['Enums']["platform"],"published_at"?: string | null,"reel_id": string,"remote_container_id"?: string | null,"scheduled_at"?: string | null,"social_account_id": string,"status"?: Database["public"]['Enums']["publication_status"],"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"max_attempts"?: number,"media_id"?: string | null,"next_attempt_at"?: string | null,"permalink"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"published_at"?: string | null,"reel_id"?: string,"remote_container_id"?: string | null,"scheduled_at"?: string | null,"social_account_id"?: string,"status"?: Database["public"]['Enums']["publication_status"],"updated_at"?: string
+                    "attempts"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"insights_refreshed_at"?: string | null,"last_error"?: string | null,"max_attempts"?: number,"media_id"?: string | null,"next_attempt_at"?: string | null,"permalink"?: string | null,"platform"?: Database["public"]['Enums']["platform"],"published_at"?: string | null,"reel_id"?: string,"remote_container_id"?: string | null,"scheduled_at"?: string | null,"social_account_id"?: string,"status"?: Database["public"]['Enums']["publication_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -233,14 +273,14 @@ isOneToOne: false
                   ]
                 },"reels": {
                   Row: {
-                    "ai_identification": Json | null,"created_at": string,"drive_created_at": string | null,"drive_file_id": string,"drive_removed_at": string | null,"duration_ms": number | null,"file_name": string,"height": number | null,"id": string,"manual_product_name": string | null,"media_kind": string,"mime_type": string,"product_confidence": number | null,"product_id": string | null,"product_source": Database["public"]['Enums']["product_source"] | null,"size_bytes": number | null,"status": Database["public"]['Enums']["reel_status"],"status_detail": string | null,"updated_at": string,"validation": Json | null,"width": number | null
+                    "ai_identification": Json | null,"created_at": string,"drive_created_at": string | null,"drive_file_id": string,"drive_removed_at": string | null,"duration_ms": number | null,"file_name": string,"height": number | null,"id": string,"manual_product_name": string | null,"media_kind": string,"mime_type": string,"notes": string | null,"product_confidence": number | null,"product_id": string | null,"product_source": Database["public"]['Enums']["product_source"] | null,"size_bytes": number | null,"status": Database["public"]['Enums']["reel_status"],"status_detail": string | null,"tags": (string)[],"updated_at": string,"validation": Json | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_identification"?: Json | null,"created_at"?: string,"drive_created_at"?: string | null,"drive_file_id": string,"drive_removed_at"?: string | null,"duration_ms"?: number | null,"file_name": string,"height"?: number | null,"id"?: string,"manual_product_name"?: string | null,"media_kind"?: string,"mime_type": string,"product_confidence"?: number | null,"product_id"?: string | null,"product_source"?: Database["public"]['Enums']["product_source"] | null,"size_bytes"?: number | null,"status"?: Database["public"]['Enums']["reel_status"],"status_detail"?: string | null,"updated_at"?: string,"validation"?: Json | null,"width"?: number | null
+                    "ai_identification"?: Json | null,"created_at"?: string,"drive_created_at"?: string | null,"drive_file_id": string,"drive_removed_at"?: string | null,"duration_ms"?: number | null,"file_name": string,"height"?: number | null,"id"?: string,"manual_product_name"?: string | null,"media_kind"?: string,"mime_type": string,"notes"?: string | null,"product_confidence"?: number | null,"product_id"?: string | null,"product_source"?: Database["public"]['Enums']["product_source"] | null,"size_bytes"?: number | null,"status"?: Database["public"]['Enums']["reel_status"],"status_detail"?: string | null,"tags"?: (string)[],"updated_at"?: string,"validation"?: Json | null,"width"?: number | null
                   }
                   Update: {
-                    "ai_identification"?: Json | null,"created_at"?: string,"drive_created_at"?: string | null,"drive_file_id"?: string,"drive_removed_at"?: string | null,"duration_ms"?: number | null,"file_name"?: string,"height"?: number | null,"id"?: string,"manual_product_name"?: string | null,"media_kind"?: string,"mime_type"?: string,"product_confidence"?: number | null,"product_id"?: string | null,"product_source"?: Database["public"]['Enums']["product_source"] | null,"size_bytes"?: number | null,"status"?: Database["public"]['Enums']["reel_status"],"status_detail"?: string | null,"updated_at"?: string,"validation"?: Json | null,"width"?: number | null
+                    "ai_identification"?: Json | null,"created_at"?: string,"drive_created_at"?: string | null,"drive_file_id"?: string,"drive_removed_at"?: string | null,"duration_ms"?: number | null,"file_name"?: string,"height"?: number | null,"id"?: string,"manual_product_name"?: string | null,"media_kind"?: string,"mime_type"?: string,"notes"?: string | null,"product_confidence"?: number | null,"product_id"?: string | null,"product_source"?: Database["public"]['Enums']["product_source"] | null,"size_bytes"?: number | null,"status"?: Database["public"]['Enums']["reel_status"],"status_detail"?: string | null,"tags"?: (string)[],"updated_at"?: string,"validation"?: Json | null,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -288,7 +328,21 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "publication_metrics": {
+                  Row: {
+                    "comments": number | null,"likes": number | null,"publication_id": string,"reach": number | null,"recorded_at": string,"saves": number | null,"shares": number | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "analytics_snapshots_publication_id_fkey"
+      columns: ["publication_id"]
+isOneToOne: false
+      referencedRelation: "publications"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
             "claim_jobs":
@@ -328,6 +382,11 @@ isOneToOne: false
                            },
 "get_overview_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"match_products":
+{ Args: { "p_limit"?: number,"p_query": string }; Returns: {
+              "currency": string,"id": string,"image_url": string,"price": number,"product_name": string,"product_url": string,"score": number,"website_name": string
+            }[]
                            },
 "run_maintenance":
 { Args: Record<PropertyKey, never>; Returns: undefined

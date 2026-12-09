@@ -12,6 +12,8 @@ type StatCardProps = {
   /** Whether an increase is good news (false for e.g. failed posts). */
   upIsGood?: boolean;
   hint?: string;
+  /** Text shown instead of the number (e.g. "—" when the API has no value). */
+  display?: string;
 };
 
 export function StatCard({
@@ -22,6 +24,7 @@ export function StatCard({
   delta,
   upIsGood = true,
   hint,
+  display,
 }: StatCardProps) {
   const positive = delta ? delta.value > 0 === upIsGood : false;
   const DeltaIcon = delta && delta.value < 0 ? ArrowDownRight : ArrowUpRight;
@@ -40,7 +43,7 @@ export function StatCard({
         </span>
       </div>
       <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
-        {formatCount(value)}
+        {display ?? formatCount(value)}
       </p>
       {delta && delta.value !== 0 ? (
         <p className="mt-1.5 flex items-center gap-1 text-xs text-slate-500">

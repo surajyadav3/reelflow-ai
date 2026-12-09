@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminEmails, getGoogleOAuthConfig } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/services/activity";
+import { hasPostsDueForMetrics } from "@/services/analytics";
+import { enqueueStaleCatalogs } from "@/services/catalog/sync";
 import { DeferJob, isJobType, JOBS, PermanentJobError, type JobContext } from "@/services/jobs/registry";
 import type { Database, Tables } from "@/types/database";
 
@@ -127,7 +129,7 @@ async function runJob(
  * sync is queued or running, another isn't added.
  */
 async function scheduleRecurring(supabase: SupabaseClient<Database>) {
-  const enqueue = async (type: "drive.sync" | "publish.plan" | "insights.refresh") => {
+  const enqueue = async (type: "drive.sync" | "publish.plan" | "insights.refresh" | "analytics.refresh") => {
     const { error } = await supabase.rpc("enqueue_job", {
       p_type: type,
       p_payload: {},
@@ -138,7 +140,7 @@ async function scheduleRecurring(supabase: SupabaseClient<Database>) {
   };
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-  const [drive, accounts, staleAudience] = await Promise.all([
+  const [drive, accounts, staleAudience, metricsDue] = await Promise.all([
     getGoogleOAuthConfig()
       ? supabase.from("integration_connections").select("connection_status, settings").eq("provider", "google_drive").maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -153,6 +155,7 @@ async function scheduleRecurring(supabase: SupabaseClient<Database>) {
       .eq("platform", "instagram")
       .eq("connection_status", "connected")
       .or(`audience_updated_at.is.null,audience_updated_at.lt."${dayAgo}"`),
+    hasPostsDueForMetrics(supabase).catch(() => false),
   ]);
 
   const folderId = (drive.data?.settings as { folder_id?: string } | null)?.folder_id;
@@ -160,6 +163,8 @@ async function scheduleRecurring(supabase: SupabaseClient<Database>) {
   if (drive.data?.connection_status === "connected" && folderId) jobs.push(enqueue("drive.sync"));
   if ((accounts.count ?? 0) > 0) jobs.push(enqueue("publish.plan"));
   if ((staleAudience.count ?? 0) > 0) jobs.push(enqueue("insights.refresh"));
+  if (metricsDue) jobs.push(enqueue("analytics.refresh"));
+  jobs.push(enqueueStaleCatalogs(supabase).catch((err) => console.error("[jobs] could not schedule catalog.sync", err)));
   await Promise.all(jobs);
 }
 

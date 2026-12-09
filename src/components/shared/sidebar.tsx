@@ -26,10 +26,10 @@ export function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         >
           <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
             <Sparkles className="size-3.5 text-amber-300" />
-            Build progress · Phase 4 of 8
+            Build progress · Phase 5 of 8
           </p>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Drive watch and automatic posting to Instagram & Facebook are ready. Integration status is in Settings.
+            Posting, product catalogue, calendar and analytics are ready. Integration status is in Settings.
           </p>
         </Link>
       </div>

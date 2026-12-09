@@ -162,3 +162,26 @@ describe("GeminiClient", () => {
     expect((err as GeminiError).retryable).toBe(true);
   });
 });
+
+describe("linked products in captions", () => {
+  it("adds the product page to Facebook only, and only for product posts", () => {
+    const url = "https://shop.example.com/products/plush";
+    const r = finaliseCaptions(raw, { defaultHashtags: [], durationMs: null, productUrl: url });
+    expect(r.facebookCaption).toContain(`\n\n🛒 ${url}\n\n#`);
+    expect(r.instagramCaption).not.toContain(url);
+    const notProduct = finaliseCaptions({ ...raw, is_product: false }, { defaultHashtags: [], durationMs: null, productUrl: url });
+    expect(notProduct.facebookCaption).not.toContain(url);
+  });
+  it("names the product in the request without inviting prices or links", () => {
+    const text = buildCaptionRequest({
+      fileName: "x.mp4",
+      kind: "video",
+      durationMs: null,
+      guidelines: "",
+      source: "full",
+      product: { name: "Red Sneakers", store: "My Shop" },
+    });
+    expect(text).toContain('"Red Sneakers" from My Shop');
+    expect(text).toContain("Don't add prices, links");
+  });
+});

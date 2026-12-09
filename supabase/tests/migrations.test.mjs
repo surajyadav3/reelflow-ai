@@ -19,6 +19,8 @@ create function auth.uid() returns uuid language sql stable as
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 grant usage on schema auth to authenticated, service_role, anon;
 grant execute on function auth.uid() to authenticated, service_role, anon;
+-- Supabase grants the API roles usage on the extensions schema (pg_trgm lives there).
+grant usage on schema extensions to authenticated, service_role, anon;
 create schema cron; create table cron.job_run_details (end_time timestamptz);
 create function cron.schedule(text, text, text) returns bigint language sql as $$ select 1::bigint $$;
 create schema net;
@@ -182,6 +184,42 @@ await q("select public.run_maintenance()");
 ok("run_maintenance runs", true);
 await q("update reels set file_name = 'renamed.mp4'");
 ok("updated_at trigger", (await q("select updated_at > created_at as u from reels")).rows[0].u === true);
+
+// ── Product catalogue, library, analytics (migration 011)
+await q("insert into products (website_id, product_name, product_url) values ($1, 'Red Leather Sneakers', 'https://store-one.example/p/red'), ($1, 'Blue Ceramic Mug', 'https://store-one.example/p/mug')", [site.id]);
+await as("authenticated", admin.id, async () => {
+  const m = (await q("select * from match_products('red sneakers', 3)")).rows;
+  ok("match_products finds the product named in a file name", m[0]?.product_name === "Red Leather Sneakers", JSON.stringify(m.map(r => [r.product_name, r.score])));
+  ok("match_products ignores tiny queries", (await q("select * from match_products('a')")).rows.length === 0);
+  const { rows: [col] } = await q("insert into collections (name, color) values ('Summer', 'amber') returning id");
+  await q("insert into collection_reels (collection_id, reel_id) values ($1, $2)", [col.id, reel.id]);
+  ok("admin: collections + membership", (await q("select count(*)::int as n from collection_reels")).rows[0].n === 1);
+  await q("update reels set tags = '{ugc,summer}', notes = 'first cut' where id = $1", [reel.id]);
+  ok("admin: tag filter via array contains", (await q("select count(*)::int as n from reels where tags @> '{ugc}'")).rows[0].n === 1);
+});
+await expectError("collection names are unique (case-insensitive)", () => q("insert into collections (name) values ('  summer ')"), /collections_name_idx|duplicate/);
+await expectError("collection colour is limited", () => q("insert into collections (name, color) values ('x', 'neon')"), /collections_color_check/);
+await expectError("at most 20 tags", () => q("update reels set tags = (select array_agg('t' || g) from generate_series(1,21) g)"), /reels_tags_check/);
+await as("authenticated", other.id, async () => {
+  ok("non-admin: collections hidden", (await q("select * from collections")).rows.length === 0);
+  ok("non-admin: match_products returns nothing", (await q("select * from match_products('red sneakers')")).rows.length === 0);
+  ok("non-admin: publication_metrics hidden", (await q("select * from publication_metrics")).rows.length === 0);
+});
+await expectError("anon cannot read collections", () => as("anon", null, () => q("select * from collections")), /permission denied/);
+await q("delete from collections");
+ok("deleting a collection keeps the files", (await q("select count(*)::int as n from reels")).rows[0].n >= 1);
+await q("update products set removed_at = now() where product_name = 'Blue Ceramic Mug'");
+await as("authenticated", admin.id, async () => {
+  ok("match_products skips removed products", (await q("select * from match_products('blue mug')")).rows.length === 0);
+});
+const { rows: [pubRow] } = await q("select id from publications where status = 'published' limit 1");
+await q("insert into analytics_snapshots (publication_id, views, likes, recorded_at) values ($1, 10, 1, now() - interval '200 days'), ($1, 50, 4, now() - interval '130 days'), ($1, 90, null, now())", [pubRow.id]);
+await as("authenticated", admin.id, async () => {
+  const m = (await q("select * from publication_metrics")).rows;
+  ok("publication_metrics = newest snapshot per post", m.length === 1 && Number(m[0].views) === 90 && m[0].likes === null);
+});
+await q("select public.run_maintenance()");
+ok("maintenance trims old snapshots but keeps the newest", (await q("select count(*)::int as n from analytics_snapshots")).rows[0].n === 1);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
